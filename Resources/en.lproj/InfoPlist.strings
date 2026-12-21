@@ -1,0 +1,2 @@
+"NSMicrophoneUsageDescription" = "Murmur needs the microphone to hear your speech. Audio is transcribed only on this Mac and is never written to disk.";
+"NSHumanReadableCopyright" = "Copyright © 2026 Murmur. Local dictation for macOS.";

@@ -1,0 +1,24 @@
+# Build outputs
+.build/
+build/
+dist/
+*.dmg
+
+# Swift / Xcode
+*.xcodeproj
+xcuserdata/
+.swiftpm/
+Package.resolved
+
+# Node helper dependencies (installed by scripts/build.sh)
+node_modules/
+Resources/Helper/node_modules/
+Resources/Helper/package-lock.json.bak
+
+# macOS
+.DS_Store
+
+# Local QA / logs / scratch files
+*.log
+*.part
+*.tmp

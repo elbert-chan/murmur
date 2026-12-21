@@ -1,0 +1,1167 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="paper">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Murmur · 十种收束</title>
+<style>
+  :root {
+    --paper: #F2F0E7;
+    --panel: rgba(252, 250, 244, .86);
+    --ink: #13211A;
+    --muted: #66736B;
+    --faint: #8C968E;
+    --line: rgba(19, 33, 26, .14);
+    --line-soft: rgba(19, 33, 26, .08);
+    --sage: #AFC4B4;
+    --sage-deep: #4F7B63;
+    --ember: #EA6F47;
+    --stage-bg: #F6F3E9;
+    --stage-inset: rgba(19, 33, 26, .07);
+    --serif: "Iowan Old Style", "Palatino Linotype", "Songti SC", "STSong", serif;
+    --sans: "Avenir Next", "Helvetica Neue", "PingFang SC", sans-serif;
+    --mono: "SF Mono", "Menlo", "Monaco", monospace;
+  }
+  html[data-theme="ink"] {
+    --stage-bg: #0F1914;
+    --stage-inset: rgba(255, 255, 255, .06);
+  }
+  html[data-theme="slate"] {
+    --stage-bg: #4D595F;
+    --stage-inset: rgba(255, 255, 255, .08);
+  }
+  * { box-sizing: border-box; }
+  html { background: var(--paper); scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    padding-bottom: 118px;
+    background: var(--paper);
+    color: var(--ink);
+    font-family: var(--sans);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+    position: relative;
+  }
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    opacity: .17;
+    mix-blend-mode: multiply;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.82' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.42'/%3E%3C/svg%3E");
+  }
+  main {
+    position: relative;
+    z-index: 1;
+    max-width: 1260px;
+    margin: 0 auto;
+    padding: 0 44px 38px;
+  }
+  .mast {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding-top: 38px;
+    padding-bottom: 18px;
+    border-bottom: 1px solid var(--line-soft);
+    gap: 20px;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    font-family: var(--serif);
+    font-size: 20px;
+    letter-spacing: -.01em;
+  }
+  .brand-bars {
+    display: inline-flex;
+    align-items: center;
+    gap: 2.5px;
+    height: 18px;
+  }
+  .brand-bars i {
+    display: block;
+    width: 2.5px;
+    border-radius: 99px;
+    background: var(--ink);
+  }
+  .brand-bars i:nth-child(1) { height: 6px; opacity: .38; }
+  .brand-bars i:nth-child(2) { height: 14px; opacity: .68; }
+  .brand-bars i:nth-child(3) { height: 18px; }
+  .brand-bars i:nth-child(4) { height: 11px; opacity: .68; background: var(--ember); }
+  .brand-bars i:nth-child(5) { height: 5px; opacity: .38; background: var(--ember); }
+  .stamp {
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: .12em;
+    text-transform: uppercase;
+    color: var(--muted);
+    padding: 7px 11px;
+    border: 1px solid var(--line);
+    border-radius: 99px;
+    white-space: nowrap;
+  }
+  .hero { padding-top: 46px; }
+  .eyebrow {
+    font-family: var(--mono);
+    font-size: 10.5px;
+    letter-spacing: .13em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  h1 {
+    font-family: var(--serif);
+    font-weight: 500;
+    font-size: clamp(46px, 5.7vw, 78px);
+    line-height: 1.06;
+    letter-spacing: -.025em;
+    margin: 26px 0 22px;
+    max-width: 880px;
+  }
+  .lede {
+    max-width: 670px;
+    margin: 0;
+    font-size: 15px;
+    line-height: 1.85;
+    color: var(--muted);
+    letter-spacing: .005em;
+  }
+  .lede em {
+    font-family: var(--mono);
+    font-style: normal;
+    font-size: 12.5px;
+    color: var(--ink);
+    letter-spacing: .02em;
+    white-space: nowrap;
+  }
+  .lede strong { font-weight: 600; color: var(--ink); }
+  .meta-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px 24px;
+    margin-top: 26px;
+    font-family: var(--mono);
+    font-size: 10.5px;
+    letter-spacing: .055em;
+    color: var(--faint);
+  }
+  .meta-row span + span::before {
+    content: "/";
+    margin-right: 24px;
+    color: var(--line);
+  }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px;
+    margin-top: 40px;
+  }
+  .card {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    padding: 22px 24px 18px;
+    border: 1px solid var(--line);
+    border-radius: 22px;
+    background: var(--panel);
+    box-shadow: 0 1px 0 rgba(255, 255, 255, .6) inset;
+    transition: border-color .25s ease, transform .25s ease;
+  }
+  .card:hover { border-color: rgba(19, 33, 26, .27); }
+  .card.chosen { border-color: rgba(79, 123, 99, .48); }
+  .selected-pill {
+    font-family: var(--sans);
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: .04em;
+    color: var(--sage-deep);
+    background: rgba(175, 196, 180, .24);
+    border-radius: 99px;
+    padding: 3px 8px;
+    text-transform: none;
+  }
+  .card-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+  }
+  .card-id {
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+    font-family: var(--mono);
+    font-size: 10.5px;
+    letter-spacing: .11em;
+    color: var(--faint);
+    text-transform: uppercase;
+  }
+  .card-id .idx { color: var(--ink); letter-spacing: .06em; }
+  .card-id .fam { color: var(--faint); }
+  .replay {
+    appearance: none;
+    border: 1px solid var(--line);
+    background: transparent;
+    color: var(--muted);
+    border-radius: 99px;
+    padding: 5px 11px 6px;
+    font-family: var(--sans);
+    font-size: 11px;
+    line-height: 1;
+    letter-spacing: .03em;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    transition: background .2s, color .2s, border-color .2s;
+  }
+  .replay .arrow { font-size: 13px; line-height: .8; transform: translateY(-.5px); }
+  .replay:hover { background: rgba(19, 33, 26, .055); color: var(--ink); border-color: rgba(19, 33, 26, .25); }
+  .replay:focus-visible, .controls button:focus-visible {
+    outline: 2px solid var(--ember);
+    outline-offset: 2px;
+  }
+  .card h2 {
+    font-family: var(--serif);
+    font-size: 25px;
+    font-weight: 500;
+    line-height: 1.2;
+    margin: 15px 0 0;
+    letter-spacing: .015em;
+    display: flex;
+    align-items: baseline;
+    gap: 11px;
+  }
+  .card h2 .en {
+    font-family: var(--serif);
+    font-style: italic;
+    font-size: 14px;
+    font-weight: 400;
+    letter-spacing: .025em;
+    color: var(--muted);
+  }
+  .desc {
+    margin: 7px 0 15px;
+    min-height: 45px;
+    font-size: 12.5px;
+    line-height: 1.8;
+    color: var(--muted);
+    letter-spacing: .01em;
+  }
+  .stage {
+    height: 100px;
+    border-radius: 14px;
+    background: var(--stage-bg);
+    box-shadow: inset 0 0 0 1px var(--stage-inset);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0 18px;
+    overflow: hidden;
+    cursor: pointer;
+    transition: background .4s ease;
+    position: relative;
+  }
+  .stage canvas {
+    display: block;
+    width: 520px;
+    max-width: 100%;
+    height: auto;
+    aspect-ratio: 520 / 60;
+  }
+  .stage-meta {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    margin-top: 9px;
+    font-family: var(--mono);
+    font-size: 9.5px;
+    letter-spacing: .045em;
+    color: var(--faint);
+  }
+  .stage-meta .hint { opacity: .72; }
+  .footnote {
+    margin-top: 28px;
+    padding-top: 16px;
+    border-top: 1px solid var(--line-soft);
+    font-family: var(--mono);
+    font-size: 10px;
+    line-height: 1.8;
+    letter-spacing: .045em;
+    color: var(--faint);
+    max-width: 840px;
+  }
+  .controls {
+    position: fixed;
+    left: 50%;
+    bottom: 20px;
+    transform: translateX(-50%);
+    z-index: 20;
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    max-width: calc(100vw - 24px);
+    padding: 6px 8px;
+    border-radius: 99px;
+    border: 1px solid rgba(255, 255, 255, .11);
+    background: rgba(16, 29, 22, .94);
+    color: #F4F2E8;
+    box-shadow: 0 18px 44px rgba(10, 22, 15, .25), 0 2px 8px rgba(10, 22, 15, .16);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .controls::-webkit-scrollbar { display: none; }
+  .controls .label {
+    font-family: var(--mono);
+    font-size: 9px;
+    letter-spacing: .12em;
+    text-transform: uppercase;
+    color: rgba(244, 242, 232, .43);
+    padding: 0 7px 0 10px;
+    white-space: nowrap;
+  }
+  .controls .tag {
+    font-family: var(--mono);
+    font-size: 9px;
+    letter-spacing: .12em;
+    color: rgba(244, 242, 232, .33);
+    padding: 0 8px 0 4px;
+    white-space: nowrap;
+  }
+  .controls button {
+    appearance: none;
+    border: 0;
+    background: transparent;
+    color: rgba(244, 242, 232, .72);
+    padding: 7px 11px;
+    border-radius: 99px;
+    font-family: var(--sans);
+    font-size: 12px;
+    line-height: 1;
+    letter-spacing: .02em;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background .2s, color .2s;
+  }
+  .controls button:hover { background: rgba(255, 255, 255, .08); color: #fff; }
+  .controls button[aria-pressed="true"] {
+    background: rgba(175, 196, 180, .20);
+    color: #F2F6EF;
+  }
+  .controls .sep {
+    flex: none;
+    width: 1px;
+    height: 17px;
+    background: rgba(255, 255, 255, .13);
+    margin: 0 7px;
+  }
+  .controls #replayAll { color: #F0F4ED; padding-left: 12px; padding-right: 12px; }
+  html.is-frozen .controls { display: none; }
+  html.is-frozen body { padding-bottom: 30px; }
+  @media (max-width: 980px) {
+    main { padding: 0 24px 32px; }
+    .grid { grid-template-columns: 1fr; }
+    .stamp { display: none; }
+    .meta-row span + span::before { margin-right: 12px; }
+    .meta-row { gap: 8px 12px; }
+  }
+  @media (max-width: 560px) {
+    main { padding-left: 16px; padding-right: 16px; }
+    .hero { padding-top: 30px; }
+    h1 { font-size: 42px; margin-top: 20px; }
+    .card { padding: 18px 16px 14px; border-radius: 18px; }
+    .card h2 { font-size: 23px; }
+    .desc { min-height: 0; }
+    .stage { height: 82px; padding: 0 8px; }
+    .controls { justify-content: flex-start; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <div class="mast">
+    <div class="brand" aria-label="Murmur">
+      <span class="brand-bars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+      <span>Murmur</span>
+    </div>
+    <div class="stamp">Prototype · 05 已选用</div>
+  </div>
+
+  <header class="hero">
+    <div class="eyebrow">HUD / 收束动画提案 / 2026.12</div>
+    <h1>说完之后，<br>声纹怎么退场。</h1>
+    <p class="lede">拿掉大字、拿掉勾、拿掉「已写入」。声音停下来之后，只让这根 <em>260 × 30 pt</em> 的声纹丝自己收尾。<strong>十个方案，没有一个是勾。</strong></p>
+    <div class="meta-row">
+      <span>聆听 → 收束 → 静默</span>
+      <span>点击任意预览可重播</span>
+      <span>2× 放大预览</span>
+    </div>
+  </header>
+
+  <section class="grid" id="grid" aria-label="十个收束动画提案"></section>
+
+  <p class="footnote">独立设计样张 · 浅色 / 深色 / 中灰三种底只影响预览区。05 句读已被选用并在 Murmur 0.1.0 中接入正式 HUD；其余九个保留为设计档案，尚未接入应用。每个动画都只占 260 × 30 pt 的透明声纹丝，没有文字、底色和计时，也没有一个是勾。</p>
+</main>
+
+<div class="controls" role="group" aria-label="预览控制">
+  <span class="label">底色</span>
+  <button type="button" data-bg="paper" aria-pressed="true">纸白</button>
+  <button type="button" data-bg="ink" aria-pressed="false">深墨</button>
+  <button type="button" data-bg="slate" aria-pressed="false">中灰</button>
+  <span class="sep" aria-hidden="true"></span>
+  <span class="label">速度</span>
+  <button type="button" data-speed="1" aria-pressed="true">1×</button>
+  <button type="button" data-speed="0.5" aria-pressed="false">0.5×</button>
+  <span class="sep" aria-hidden="true"></span>
+  <button type="button" id="replayAll">↻ 全部重播</button>
+  <span class="sep" aria-hidden="true"></span>
+  <span class="tag">PROTOTYPE</span>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  // ---------------------------------------------------------------------------
+  // Geometry — mirror of the real 260 × 30 pt voice strip (A 声纹丝).
+  // ---------------------------------------------------------------------------
+  const W = 260, H = 30, N = 28, BAR = 2.5;
+  const GAP = (W - N * BAR) / (N - 1);
+  const TAU = Math.PI * 2;
+  const SAGE = '#AFC4B4';
+  const SAGE_HI = '#CFE2D0';
+  const EMBER = '#EA6F47';
+  const IVORY = '#F7F2E2';
+  const SHINE = '#F5DCA4';
+
+  const LISTEN_END = 0.9;
+  const SETTLE_DUR = 2.05;
+  const HOLD = 0.55;
+  const CYCLE = LISTEN_END + SETTLE_DUR + HOLD;
+
+  const clamp = (x, lo = 0, hi = 1) => Math.max(lo, Math.min(hi, x));
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const seg = (u, a, b) => clamp((u - a) / (b - a));
+  const easeOutCubic = t => 1 - Math.pow(1 - clamp(t), 3);
+  const easeOutQuint = t => 1 - Math.pow(1 - clamp(t), 5);
+  const easeInOutCubic = t => {
+    t = clamp(t);
+    return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+  };
+  const breath = x => Math.sin(Math.PI * clamp(x));
+  const cx = i => i * (BAR + GAP) + BAR / 2;
+  const baseOp = i => 0.55 + 0.45 * i / (N - 1);
+
+  function hexToRgb(hex) {
+    const n = parseInt(hex.slice(1), 16);
+    return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+  }
+  function mixColor(a, b, t) {
+    const A = hexToRgb(a), B = hexToRgb(b);
+    return `rgb(${Math.round(lerp(A[0], B[0], t))}, ${Math.round(lerp(A[1], B[1], t))}, ${Math.round(lerp(A[2], B[2], t))})`;
+  }
+
+  function roundRect(ctx, x, y, w, h, r) {
+    r = Math.min(r, w / 2, h / 2);
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.lineTo(x + w - r, y);
+    ctx.arcTo(x + w, y, x + w, y + r, r);
+    ctx.lineTo(x + w, y + h - r);
+    ctx.arcTo(x + w, y + h, x + w - r, y + h, r);
+    ctx.lineTo(x + r, y + h);
+    ctx.arcTo(x, y + h, x, y + h - r, r);
+    ctx.lineTo(x, y + r);
+    ctx.arcTo(x, y, x + r, y, r);
+    ctx.closePath();
+  }
+
+  function setShadow(ctx, alpha = 0.36, blur = 3) {
+    ctx.shadowColor = `rgba(0, 0, 0, ${alpha})`;
+    ctx.shadowBlur = blur;
+    ctx.shadowOffsetX = 0;
+    ctx.shadowOffsetY = 1.2;
+  }
+  function clearShadow(ctx) {
+    ctx.shadowColor = 'transparent';
+    ctx.shadowBlur = 0;
+    ctx.shadowOffsetX = 0;
+    ctx.shadowOffsetY = 0;
+  }
+
+  function drawBar(ctx, centerX, centerY, w, h, color, alpha, radius = Infinity) {
+    if (alpha <= 0.004 || h <= 0.12 || w <= 0.08) return;
+    const r = Math.min(radius, w / 2, h / 2);
+    const x = centerX - w / 2, y = centerY - h / 2;
+    ctx.globalAlpha = clamp(alpha);
+    ctx.fillStyle = color;
+    roundRect(ctx, x, y, w, h, r);
+    ctx.fill();
+    ctx.globalAlpha = 1;
+  }
+
+  // A soft synthetic speech envelope, close to the real HUD's level array.
+  function liveLevels(seed, t) {
+    const out = new Array(N);
+    for (let i = 0; i < N; i++) {
+      const u = i / (N - 1);
+      const bell = Math.pow(Math.sin(Math.PI * u), 0.72);
+      const fast = 0.5 + 0.5 * Math.sin(t * 7.8 + i * 0.67 + seed * 1.43);
+      const slow = 0.5 + 0.5 * Math.sin(t * 2.6 - i * 0.31 + seed * 0.86);
+      const flutter = 0.5 + 0.5 * Math.sin(t * 15.5 + i * 1.9 + seed * 2.1);
+      const level = 0.055 + bell * (0.25 + 0.48 * (0.58 * fast + 0.42 * slow)) + 0.05 * flutter * bell;
+      out[i] = clamp(level, 0.02, 0.97);
+    }
+    return out;
+  }
+  function heightsFor(levels) {
+    return levels.map(l => 4 + Math.pow(l, 0.72) * (H - 6));
+  }
+  function drawListening(ctx, t, seed) {
+    const levels = liveLevels(seed, t);
+    ctx.save();
+    setShadow(ctx, 0.36, 3);
+    for (let i = 0; i < N; i++) {
+      const h = 4 + Math.pow(levels[i], 0.72) * (H - 6);
+      drawBar(ctx, cx(i), H / 2, BAR, h, i >= N - 6 ? EMBER : SAGE, baseOp(i));
+    }
+    ctx.restore();
+  }
+
+  // ---------------------------------------------------------------------------
+  // 01 — 留白 / Still. Wave collapses to a hairline that recedes into quiet.
+  // ---------------------------------------------------------------------------
+  function animStill(ctx, u, h0) {
+    const collapse = easeOutCubic(seg(u, 0, 0.52));
+    const fade = 1 - easeInOutCubic(seg(u, 0.31, 0.68));
+    ctx.save();
+    setShadow(ctx, 0.36, 3);
+    for (let i = 0; i < N; i++) {
+      const h = lerp(h0[i], 1.5, collapse);
+      drawBar(ctx, cx(i), H / 2, BAR, h, i >= N - 6 ? EMBER : SAGE, baseOp(i) * fade);
+    }
+    ctx.restore();
+
+    const lineIn = easeOutCubic(seg(u, 0.10, 0.56));
+    const lineOut = 1 - easeInOutCubic(seg(u, 1.02, 1.72));
+    if (lineIn <= 0 || lineOut <= 0) return;
+    const width = lerp(184, 72, easeInOutCubic(seg(u, 0.58, 1.42)));
+    ctx.save();
+    setShadow(ctx, 0.23, 2.4);
+    ctx.globalAlpha = 0.90 * lineIn * lineOut;
+    ctx.strokeStyle = SAGE;
+    ctx.lineWidth = 1.25;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(W / 2 - width / 2, H / 2);
+    ctx.lineTo(W / 2 + width / 2, H / 2);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // ---------------------------------------------------------------------------
+  // 02 — 归息 / One Breath. Everything gathers into one dot; one slow pulse.
+  // ---------------------------------------------------------------------------
+  function animBreath(ctx, u, h0) {
+    const gather = easeInOutCubic(seg(u, 0, 0.62));
+    const fade = 1 - easeInOutCubic(seg(u, 0.42, 0.68));
+    ctx.save();
+    setShadow(ctx, 0.36, 3);
+    for (let i = 0; i < N; i++) {
+      const targetX = W / 2 + (cx(i) - W / 2) * 0.035;
+      const x = lerp(cx(i), targetX, gather);
+      const h = lerp(h0[i], 4.2, gather);
+      drawBar(ctx, x, H / 2, BAR, h, i >= N - 6 ? EMBER : SAGE, baseOp(i) * fade);
+    }
+    ctx.restore();
+
+    const orbIn = easeOutCubic(seg(u, 0.30, 0.70));
+    const orbOut = 1 - easeInOutCubic(seg(u, 1.26, 1.86));
+    const a = orbIn * orbOut;
+    if (a <= 0) return;
+    const pulse = breath(seg(u, 0.72, 1.36));
+    ctx.save();
+    setShadow(ctx, 0.22, 5);
+    const haloR = 15 + 6 * pulse;
+    const g = ctx.createRadialGradient(W / 2, H / 2, 0, W / 2, H / 2, haloR);
+    g.addColorStop(0, `rgba(228, 240, 226, ${0.60 * a})`);
+    g.addColorStop(0.36, `rgba(175, 196, 180, ${0.32 * a})`);
+    g.addColorStop(1, 'rgba(175, 196, 180, 0)');
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(W / 2, H / 2, haloR, 0, TAU);
+    ctx.fill();
+
+    const coreR = 3.05 * (0.72 + 0.28 * orbIn) * (1 + 0.12 * pulse);
+    ctx.fillStyle = `rgba(235, 244, 233, ${0.96 * a})`;
+    ctx.beginPath();
+    ctx.arc(W / 2, H / 2, coreR, 0, TAU);
+    ctx.fill();
+
+    if (pulse > 0.02) {
+      ctx.globalAlpha = 0.32 * a * (1 - pulse);
+      ctx.strokeStyle = SAGE;
+      ctx.lineWidth = 1.1;
+      ctx.beginPath();
+      ctx.arc(W / 2, H / 2, 5 + 13 * pulse, 0, TAU);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  // ---------------------------------------------------------------------------
+  // 03 — 涟漪 / Ripple. A point releases three very thin ellipses.
+  // ---------------------------------------------------------------------------
+  function animRipple(ctx, u, h0) {
+    const gather = easeOutCubic(seg(u, 0, 0.48));
+    const fade = 1 - easeInOutCubic(seg(u, 0.08, 0.44));
+    ctx.save();
+    setShadow(ctx, 0.36, 3);
+    for (let i = 0; i < N; i++) {
+      const x = lerp(cx(i), W / 2 + (cx(i) - W / 2) * 0.05, gather);
+      const h = lerp(h0[i], 3, gather);
+      drawBar(ctx, x, H / 2, BAR, h, i >= N - 6 ? EMBER : SAGE, baseOp(i) * fade);
+    }
+    ctx.restore();
+
+    const dotA = easeOutCubic(seg(u, 0.15, 0.38)) * (1 - easeInOutCubic(seg(u, 1.08, 1.66)));
+    if (dotA > 0) {
+      ctx.save();
+      setShadow(ctx, 0.26, 4);
+      ctx.fillStyle = `rgba(233, 243, 231, ${0.96 * dotA})`;
+      ctx.beginPath();
+      ctx.arc(W / 2, H / 2, 2.25, 0, TAU);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    for (let k = 0; k < 3; k++) {
+      const start = 0.26 + k * 0.17;
+      const duration = 1.05;
+      const v = seg(u, start, start + duration);
+      if (v <= 0 || v >= 1) continue;
+      const e = easeOutCubic(v);
+      const rx = lerp(4, 124, e);
+      const ry = lerp(1.4, 11, e);
+      const a = (0.58 - k * 0.13) * Math.pow(1 - v, 1.5);
+      ctx.save();
+      setShadow(ctx, 0.18, 2.2);
+      ctx.globalAlpha = clamp(a);
+      ctx.strokeStyle = SAGE;
+      ctx.lineWidth = 1.15;
+      ctx.beginPath();
+      ctx.ellipse(W / 2, H / 2, rx, ry, 0, 0, TAU);
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // 04 — 琴弦 / String. The wave becomes a single string, plucked once.
+  // ---------------------------------------------------------------------------
+  function animString(ctx, u, h0) {
+    const collapse = easeOutCubic(seg(u, 0, 0.52));
+    const fade = 1 - easeInOutCubic(seg(u, 0.07, 0.48));
+    ctx.save();
+    setShadow(ctx, 0.36, 3);
+    for (let i = 0; i < N; i++) {
+      const h = lerp(h0[i], 1.5, collapse);
+      drawBar(ctx, cx(i), H / 2, BAR, h, i >= N - 6 ? EMBER : SAGE, baseOp(i) * fade);
+    }
+    ctx.restore();
+
+    const a = easeOutCubic(seg(u, 0.22, 0.45)) * (1 - easeInOutCubic(seg(u, 1.48, 1.93)));
+    if (a <= 0) return;
+    const L = 192, x0 = (W - L) / 2, x1 = (W + L) / 2;
+    const tau = Math.max(0, u - 0.46);
+    const attack = easeOutCubic(seg(u, 0.42, 0.55));
+    const amp = 8.6 * attack * Math.exp(-tau * 2.3) * Math.cos(tau * 15.8);
+
+    ctx.save();
+    setShadow(ctx, 0.22, 2.6);
+    ctx.lineCap = 'round';
+    ctx.globalAlpha = 0.25 * a;
+    ctx.strokeStyle = SAGE;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(x0, H / 2);
+    ctx.lineTo(x1, H / 2);
+    ctx.stroke();
+
+    ctx.globalAlpha = 0.96 * a;
+    ctx.strokeStyle = SAGE_HI;
+    ctx.lineWidth = 1.35;
+    ctx.beginPath();
+    for (let k = 0; k <= 96; k++) {
+      const p = k / 96;
+      const env = Math.sin(Math.PI * p);
+      const x = lerp(x0, x1, p);
+      const y = H / 2 + amp * env;
+      if (k === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // ---------------------------------------------------------------------------
+  // 05 — 句读 / Full Stop. The wave gathers into a tiny drawn circle.
+  // ---------------------------------------------------------------------------
+  function animFullStop(ctx, u, h0) {
+    const gather = easeInOutCubic(seg(u, 0, 0.58));
+    const fade = 1 - easeInOutCubic(seg(u, 0.32, 0.60));
+    ctx.save();
+    setShadow(ctx, 0.36, 3);
+    for (let i = 0; i < N; i++) {
+      const x = lerp(cx(i), W / 2 + (cx(i) - W / 2) * 0.045, gather);
+      const h = lerp(h0[i], 3.2, gather);
+      drawBar(ctx, x, H / 2, BAR, h, i >= N - 6 ? EMBER : SAGE, baseOp(i) * fade);
+    }
+    ctx.restore();
+
+    const draw = easeInOutCubic(seg(u, 0.24, 0.82));
+    const fadeRing = 1 - easeInOutCubic(seg(u, 1.24, 1.82));
+    const appear = seg(u, 0.24, 0.34);
+    if (draw <= 0 || fadeRing <= 0) return;
+    const pulse = breath(seg(u, 0.84, 1.34));
+    const grow = easeInOutCubic(seg(u, 1.24, 1.82));
+    const r = 5.0 * (1 + 0.11 * pulse + 0.42 * grow);
+    ctx.save();
+    setShadow(ctx, 0.28, 3.2);
+    ctx.globalAlpha = 0.94 * appear * fadeRing;
+    ctx.strokeStyle = SAGE_HI;
+    ctx.lineWidth = 1.6;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.arc(W / 2, H / 2, r, -Math.PI / 2, -Math.PI / 2 + TAU * draw);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // ---------------------------------------------------------------------------
+  // 06 — 落墨 / Ink. Left-to-right collapse; one dot drops, lands, fades.
+  // ---------------------------------------------------------------------------
+  function animInk(ctx, u, h0) {
+    ctx.save();
+    setShadow(ctx, 0.36, 3);
+    for (let i = 0; i < N; i++) {
+      const t = easeOutCubic(seg(u, i * 0.008, 0.48 + i * 0.008));
+      const h = lerp(h0[i], 1.4, t);
+      const a = baseOp(i) * (1 - easeInOutCubic(seg(u, 0.50 + i * 0.005, 0.68 + i * 0.005)));
+      drawBar(ctx, cx(i), H / 2, BAR, h, i >= N - 6 ? EMBER : SAGE, a);
+    }
+    ctx.restore();
+
+    const dotA = easeOutCubic(seg(u, 0.42, 0.54)) * (1 - easeInOutCubic(seg(u, 1.32, 1.86)));
+    if (dotA <= 0) return;
+    const drop = easeOutCubic(seg(u, 0.44, 0.74));
+    const y = H / 2 + lerp(-12, 0, drop);
+    const squash = breath(seg(u, 0.74, 1.00));
+    const rx = 2.5 + 1.15 * squash;
+    const ry = 2.5 - 0.85 * squash;
+
+    ctx.save();
+    setShadow(ctx, 0.28, 4);
+    const g = ctx.createRadialGradient(W / 2, y, 0, W / 2, y, 10);
+    g.addColorStop(0, `rgba(230, 241, 229, ${0.46 * dotA})`);
+    g.addColorStop(1, 'rgba(230, 241, 229, 0)');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(W / 2, y, 10, 0, TAU);
+    ctx.fill();
+
+    ctx.fillStyle = `rgba(207, 226, 208, ${0.98 * dotA})`;
+    ctx.beginPath();
+    ctx.ellipse(W / 2, y, rx, ry, 0, 0, TAU);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // ---------------------------------------------------------------------------
+  // 07 — 余烬 / Embers. A few warm particles drift up from the bar tips.
+  // ---------------------------------------------------------------------------
+  function animEmbers(ctx, u, h0) {
+    const settle = easeOutCubic(seg(u, 0, 0.55));
+    const fade = 1 - easeInOutCubic(seg(u, 0.02, 0.38));
+    ctx.save();
+    setShadow(ctx, 0.36, 3);
+    for (let i = 0; i < N; i++) {
+      const h = lerp(h0[i], 3.2, settle);
+      drawBar(ctx, cx(i), H / 2, BAR, h, i >= N - 6 ? EMBER : SAGE, baseOp(i) * fade);
+    }
+    ctx.restore();
+
+    const count = 26;
+    for (let j = 0; j < count; j++) {
+      const spawn = 0.06 + ((j * 13) % 23) * 0.032;
+      const life = 0.85 + ((j * 7) % 5) * 0.10;
+      const t = u - spawn;
+      if (t <= 0 || t >= life) continue;
+      const p = t / life;
+      const i = 3 + ((j * 11 + j * j * 3) % 22);
+      const baseX = cx(i);
+      const startY = H / 2 - h0[i] * 0.12 - 2 + (j % 3);
+      const driftX = Math.sin(j * 2.17 + p * 2.2) * (2.6 + (j % 4) * 0.8) * easeOutCubic(p);
+      const rise = (2.6 + ((j * 5) % 5) * 1.05) * easeOutCubic(p) + 1.4 * p;
+      const x = clamp(baseX + driftX, 5, W - 5);
+      const y = startY - rise;
+      const rad = 0.72 + ((j * 3) % 4) * 0.28;
+      const a = Math.min(1, t * 9) * Math.pow(1 - p, 1.5) * 0.9;
+      const col = i >= N - 6 ? EMBER : (j % 4 === 0 ? SAGE_HI : SAGE);
+      ctx.save();
+      setShadow(ctx, 0.22, 3);
+      ctx.globalAlpha = clamp(a);
+      ctx.fillStyle = col;
+      ctx.beginPath();
+      ctx.arc(x, y, rad, 0, TAU);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    const emberA = easeOutCubic(seg(u, 0.42, 0.80)) * (1 - easeInOutCubic(seg(u, 1.26, 1.86)));
+    if (emberA > 0) {
+      ctx.save();
+      setShadow(ctx, 0.25, 5);
+      const gy = H / 2 + 1.5;
+      const g = ctx.createRadialGradient(W / 2, gy, 0, W / 2, gy, 8);
+      g.addColorStop(0, `rgba(234, 111, 71, ${0.38 * emberA})`);
+      g.addColorStop(1, 'rgba(234, 111, 71, 0)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(W / 2, gy, 8, 0, TAU);
+      ctx.fill();
+      ctx.fillStyle = `rgba(234, 111, 71, ${0.88 * emberA})`;
+      ctx.beginPath();
+      ctx.arc(W / 2, gy, 1.4, 0, TAU);
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // 08 — 合拢 / Fold. Bars slide together into one thin vertical light.
+  // ---------------------------------------------------------------------------
+  function animFold(ctx, u, h0) {
+    const gather = easeInOutCubic(seg(u, 0, 0.68));
+    const barFade = 1 - easeInOutCubic(seg(u, 0.68, 0.96));
+    ctx.save();
+    setShadow(ctx, 0.36, 3);
+    for (let i = 0; i < N; i++) {
+      const targetX = W / 2 + (cx(i) - W / 2) * 0.035;
+      const x = lerp(cx(i), targetX, gather);
+      const targetH = 6 + ((i * 7) % 5) * 1.5;
+      const h = lerp(h0[i], targetH, gather);
+      const w = lerp(BAR, 1.9, gather);
+      drawBar(ctx, x, H / 2, w, h, i >= N - 6 ? EMBER : SAGE, baseOp(i) * barFade);
+    }
+    ctx.restore();
+
+    const beamIn = easeOutCubic(seg(u, 0.40, 0.84));
+    const beamOut = 1 - easeInOutCubic(seg(u, 1.28, 1.88));
+    if (beamIn <= 0 || beamOut <= 0) return;
+    const pulse = breath(seg(u, 0.82, 1.28));
+    const bh = lerp(7, 24, beamIn) * (1 + 0.06 * pulse);
+    ctx.save();
+    setShadow(ctx, 0.24, 5);
+    ctx.lineCap = 'round';
+    ctx.globalAlpha = 0.22 * beamIn * beamOut;
+    ctx.strokeStyle = SAGE;
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.moveTo(W / 2, H / 2 - bh / 2);
+    ctx.lineTo(W / 2, H / 2 + bh / 2);
+    ctx.stroke();
+
+    ctx.globalAlpha = 0.96 * beamIn * beamOut;
+    ctx.strokeStyle = SAGE_HI;
+    ctx.lineWidth = 1.55;
+    ctx.beginPath();
+    ctx.moveTo(W / 2, H / 2 - bh / 2);
+    ctx.lineTo(W / 2, H / 2 + bh / 2);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // ---------------------------------------------------------------------------
+  // 09 — 雾散 / Drift. Bars stretch into horizontal wisps and blow apart.
+  // ---------------------------------------------------------------------------
+  function animDrift(ctx, u, h0) {
+    for (let i = 0; i < N; i++) {
+      const delay = (i % 7) * 0.028 + (i < 14 ? 0 : 0.02);
+      const t = easeOutCubic(seg(u, 0.02 + delay, 1.28 + delay));
+      const dir = i < 14 ? -1 : 1;
+      const x = cx(i) + dir * (2 + (i % 5) * 2.4) * t + Math.sin(i * 1.9) * 2.0 * t;
+      const y = H / 2 + Math.sin(i * 1.7 + u * 2.5) * 1.8 * t;
+      const w = lerp(BAR, 20 + (i % 5) * 4.5, t);
+      const h = lerp(h0[i], 1.2, t);
+      const a = baseOp(i) * (1 - easeInOutCubic(seg(u, 0.43 + delay, 1.46 + delay)));
+      ctx.save();
+      setShadow(ctx, 0.24, 3);
+      drawBar(ctx, x, y, w, Math.max(1.1, h), i >= N - 6 ? EMBER : SAGE, a, 1.1);
+      ctx.restore();
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // 10 — 微光 / Shimmer. Bars settle quiet; one soft light passes through.
+  // ---------------------------------------------------------------------------
+  function animShimmer(ctx, u, h0) {
+    const settle = easeOutCubic(seg(u, 0, 0.55));
+    const fade = 1 - easeInOutCubic(seg(u, 1.25, 1.86));
+    if (fade <= 0) return;
+    const sweep = easeInOutCubic(seg(u, 0.22, 1.28));
+    const sx = lerp(-45, W + 45, sweep);
+
+    ctx.save();
+    for (let i = 0; i < N; i++) {
+      const h = lerp(h0[i], 3.0 + h0[i] * 0.22, settle);
+      const base = i >= N - 6 ? EMBER : SAGE;
+      const d = (cx(i) - sx) / (23 + (i % 3) * 4);
+      const boost = Math.exp(-d * d);
+      const col = mixColor(base, SHINE, Math.min(0.88, boost * 0.95));
+      const a = baseOp(i) * lerp(1, 0.78, settle) * fade;
+      setShadow(ctx, 0.34, 3);
+      drawBar(ctx, cx(i), H / 2, BAR, h, col, a);
+      if (boost > 0.03) {
+        ctx.save();
+        setShadow(ctx, 0.20, 5);
+        drawBar(ctx, cx(i), H / 2, BAR + 0.8, h + 1.1, SHINE, 0.22 * boost * fade, 1.6);
+        ctx.restore();
+      }
+    }
+    ctx.restore();
+  }
+
+  // ---------------------------------------------------------------------------
+  // Catalogue
+  // ---------------------------------------------------------------------------
+  const ANIMS = [
+    {
+      key: 'still', index: '01', family: '线 / Line', name: '留白', en: 'Still',
+      desc: '声纹塌成一条细线，再慢慢收短、消失。不宣布完成，只是安静下来。',
+      draw: animStill
+    },
+    {
+      key: 'breath', index: '02', family: '点 / Point', name: '归息', en: 'One Breath',
+      desc: '所有声纹向中心聚成一颗小光点，只呼吸一次，然后隐去。',
+      draw: animBreath
+    },
+    {
+      key: 'ripple', index: '03', family: '水纹 / Ripple', name: '涟漪', en: 'Ripple',
+      desc: '声纹收成一个点，向外推开三圈很薄的水纹，越走越淡。',
+      draw: animRipple
+    },
+    {
+      key: 'string', index: '04', family: '弦 / String', name: '琴弦', en: 'String',
+      desc: '声纹收成一根细弦，被轻轻拨一下，颤两下就平了。',
+      draw: animString
+    },
+    {
+      key: 'fullstop', index: '05', family: '圈 / Circle', name: '句读', en: 'Full Stop',
+      desc: '声纹聚成一个小小的句号。说完一句话，本来就该只是一个圈。',
+      selected: true,
+      draw: animFullStop
+    },
+    {
+      key: 'ink', index: '06', family: '墨点 / Dot', name: '落墨', en: 'Ink',
+      desc: '声纹从左到右落下去，留一个墨点，停一拍，再淡开。',
+      draw: animInk
+    },
+    {
+      key: 'embers', index: '07', family: '余温 / Embers', name: '余烬', en: 'Embers',
+      desc: '声音结束后，几粒暖色的余烬向上飘走；没有形状，只有一点温度。',
+      draw: animEmbers
+    },
+    {
+      key: 'fold', index: '08', family: '合 / Fold', name: '合拢', en: 'Fold',
+      desc: '声纹像两扇门一样合向中间，收成一束很细的竖向微光。',
+      draw: animFold
+    },
+    {
+      key: 'drift', index: '09', family: '散 / Drift', name: '雾散', en: 'Drift',
+      desc: '声纹被拉成一丝一丝的横雾，向两边散开、变淡。',
+      draw: animDrift
+    },
+    {
+      key: 'shimmer', index: '10', family: '光 / Light', name: '微光', en: 'Shimmer',
+      desc: '波纹安静下来，一道很轻的光从左扫到右，扫过之后声音就没了。',
+      draw: animShimmer
+    }
+  ];
+
+  // ---------------------------------------------------------------------------
+  // Page wiring
+  // ---------------------------------------------------------------------------
+  const params = new URLSearchParams(location.search);
+  const freezeParam = params.get('freeze');
+  const frozenU = freezeParam !== null && freezeParam !== '' ? Number(freezeParam) : null;
+  const timesParam = params.get('times');
+  const freezeTimes = timesParam ? timesParam.split(',').map(Number) : null;
+  if (frozenU !== null || freezeTimes !== null) document.documentElement.classList.add('is-frozen');
+
+  const grid = document.getElementById('grid');
+  const cards = [];
+
+  ANIMS.forEach((anim, idx) => {
+    const article = document.createElement('article');
+    article.className = anim.selected ? 'card chosen' : 'card';
+    article.innerHTML = `
+      <div class="card-top">
+        <div class="card-id"><span class="idx">${anim.index}</span><span class="fam">${anim.family}</span>${anim.selected ? '<span class="selected-pill">已选用 · 0.1.0</span>' : ''}</div>
+        <button class="replay" type="button" aria-label="重播：${anim.name}"><span class="arrow" aria-hidden="true">↻</span><span>重播</span></button>
+      </div>
+      <h2>${anim.name}<span class="en">${anim.en}</span></h2>
+      <p class="desc">${anim.desc}</p>
+      <div class="stage" title="点击重播：${anim.name}">
+        <canvas role="img" aria-label="${anim.name}（${anim.en}）收束动画预览"></canvas>
+      </div>
+      <div class="stage-meta"><span>2× preview · 实际 260 × 30 pt</span><span class="hint">点击预览重播</span></div>
+    `;
+    grid.appendChild(article);
+
+    const canvas = article.querySelector('canvas');
+    const ctx = canvas.getContext('2d');
+    const seed = idx + 1.2;
+    const baseH = heightsFor(liveLevels(seed, LISTEN_END));
+    const card = {
+      anim, idx, article, canvas, ctx, seed, baseH,
+      manualStart: null,
+      skipUntil: 0
+    };
+    cards.push(card);
+
+    const replay = () => replayCard(card);
+    article.querySelector('.replay').addEventListener('click', event => {
+      event.stopPropagation();
+      replay();
+    });
+    article.querySelector('.stage').addEventListener('click', replay);
+    article.querySelector('.stage').addEventListener('keydown', event => {
+      if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); replay(); }
+    });
+    article.querySelector('.stage').setAttribute('tabindex', '0');
+    article.querySelector('.stage').setAttribute('role', 'button');
+    article.querySelector('.stage').setAttribute('aria-label', `重播 ${anim.name} 动画`);
+  });
+
+  // URL theme override
+  const initialTheme = params.get('theme');
+  if (initialTheme && ['paper', 'ink', 'slate'].includes(initialTheme)) {
+    document.documentElement.dataset.theme = initialTheme;
+  }
+
+  // Canvas sizing (2× logical pixels, further multiplied by devicePixelRatio)
+  const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+  cards.forEach(card => {
+    const cssW = 520, cssH = 60; // 260×30 at 2×
+    card.canvas.width = Math.round(cssW * dpr);
+    card.canvas.height = Math.round(cssH * dpr);
+    card.scale = 2 * dpr;
+  });
+
+  let speed = 1;
+  let simTime = 0;
+  let lastNow = performance.now();
+
+  function replayCard(card) {
+    card.manualStart = simTime;
+    card.skipUntil = 0;
+  }
+
+  function replayAll() {
+    simTime = 0;
+    for (const card of cards) {
+      card.manualStart = null;
+      card.skipUntil = 0;
+    }
+    updateSpeedButtons();
+  }
+
+  function renderCard(card, localT) {
+    const ctx = card.ctx;
+    ctx.setTransform(card.scale, 0, 0, card.scale, 0, 0);
+    ctx.clearRect(0, 0, W, H);
+    if (localT < 0) return;
+    if (localT < LISTEN_END) {
+      drawListening(ctx, localT, card.seed);
+      return;
+    }
+    const u = localT - LISTEN_END;
+    if (u <= SETTLE_DUR) {
+      card.anim.draw(ctx, u, card.baseH);
+    }
+  }
+
+  function frame(now) {
+    const dt = Math.min(0.05, (now - lastNow) / 1000);
+    lastNow = now;
+    if (frozenU === null && freezeTimes === null) simTime += dt * speed;
+
+    for (const card of cards) {
+      let localT;
+      if (freezeTimes !== null || frozenU !== null) {
+        localT = LISTEN_END + (freezeTimes !== null ? (Number.isFinite(freezeTimes[card.idx]) ? freezeTimes[card.idx] : 0.8) : frozenU);
+      } else if (card.manualStart !== null) {
+        localT = simTime - card.manualStart;
+        if (localT > CYCLE) {
+          card.manualStart = null;
+          // stay quiet until the next shared loop begins, so it doesn't jump mid-cycle
+          card.skipUntil = simTime - (simTime % CYCLE) + CYCLE;
+          localT = -1;
+        }
+      } else if (simTime < card.skipUntil) {
+        localT = -1;
+      } else if (frozenU === null) {
+        localT = simTime % CYCLE;
+      } else {
+        localT = -1;
+      }
+      renderCard(card, localT);
+    }
+    requestAnimationFrame(frame);
+  }
+
+  // Theme / speed controls
+  const themeButtons = Array.from(document.querySelectorAll('[data-bg]'));
+  function syncThemeButtons() {
+    const theme = document.documentElement.dataset.theme || 'paper';
+    themeButtons.forEach(btn => btn.setAttribute('aria-pressed', String(btn.dataset.bg === theme)));
+  }
+  themeButtons.forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.documentElement.dataset.theme = btn.dataset.bg;
+      syncThemeButtons();
+    });
+  });
+  syncThemeButtons();
+
+  const speedButtons = Array.from(document.querySelectorAll('[data-speed]'));
+  function updateSpeedButtons() {
+    speedButtons.forEach(btn => btn.setAttribute('aria-pressed', String(Number(btn.dataset.speed) === speed)));
+  }
+  speedButtons.forEach(btn => {
+    btn.addEventListener('click', () => {
+      speed = Number(btn.dataset.speed) || 1;
+      updateSpeedButtons();
+    });
+  });
+  updateSpeedButtons();
+
+  document.getElementById('replayAll').addEventListener('click', replayAll);
+
+  // Pause simTime while tab is hidden so returns don't jump.
+  document.addEventListener('visibilitychange', () => { lastNow = performance.now(); });
+
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

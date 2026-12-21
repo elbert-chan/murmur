@@ -1,0 +1,58 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: macos-15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Free runner disk space
+        run: |
+          df -h /
+          rm -rf build "$HOME/.npm/_cacache" "$HOME/Library/Caches/Homebrew" "$HOME/Library/Developer/Xcode/DerivedData"
+          sudo rm -rf /Library/Developer/CoreSimulator/Caches /Library/Developer/CoreSimulator/Devices
+          df -h /
+
+      - name: Build app and DMG
+        run: |
+          ./scripts/build.sh
+          rm -rf build
+          ./scripts/make_dmg.sh
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION=$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' Resources/Info.plist)
+          TAG="v${VERSION}"
+          NOTES=$(mktemp)
+          awk '/^## \[/{if(found) exit; found=1} found' CHANGELOG.md > "$NOTES"
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" "dist/Murmur-${VERSION}-arm64.dmg" --clobber --repo "$GITHUB_REPOSITORY"
+            gh release edit "$TAG" \
+              --repo "$GITHUB_REPOSITORY" \
+              --title "Murmur ${VERSION}" \
+              --notes-file "$NOTES" \
+              --latest
+          else
+            gh release create "$TAG" "dist/Murmur-${VERSION}-arm64.dmg" \
+              --repo "$GITHUB_REPOSITORY" \
+              --title "Murmur ${VERSION}" \
+              --notes-file "$NOTES" \
+              --latest
+          fi

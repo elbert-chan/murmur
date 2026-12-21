@@ -1,0 +1,2 @@
+"NSMicrophoneUsageDescription" = "Murmur 需要使用麦克风捕捉你的语音，并只在这台 Mac 上完成本地转写。录音不会写入磁盘。";
+"NSHumanReadableCopyright" = "Copyright © 2026 Murmur. Local dictation for macOS.";
