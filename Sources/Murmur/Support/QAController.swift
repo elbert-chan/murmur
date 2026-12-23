@@ -62,6 +62,12 @@ final class QAController {
             let uid = string(info, "value")
             state.settings.microphoneUID = uid.isEmpty ? nil : uid
             state.refreshMicrophones()
+        case "beginRecording":
+            _ = state.beginRecording(manual: true)
+        case "finishRecording":
+            state.finishRecording()
+        case "cancelDictation":
+            state.cancelDictation()
         case "closeMain":
             coordinator.closeMain()
         case "hud":
@@ -93,10 +99,6 @@ final class QAController {
         case "insertText":
             insertTextFixture(text: string(info, "text"),
                               output: string(info, "output"))
-        case "liveTypeFixture":
-            liveTypeFixture(path: string(info, "path"),
-                            language: string(info, "language", default: "zh"),
-                            output: string(info, "output"))
         case "quit":
             NSApp.terminate(nil)
         default:
@@ -227,7 +229,14 @@ final class QAController {
             "hudVisible": NSApp.windows.compactMap { $0 as? HUDPanel }.first?.isVisible ?? false,
             "mainWindowVisible": coordinator.currentMainWindow?.isVisible ?? false,
             "onboardingWindowVisible": coordinator.currentOnboardingWindow?.isVisible ?? false,
-            "modelDownloads": state.models.activeDownloads.sorted()
+            "modelDownloads": state.models.activeDownloads.sorted(),
+            "microphoneSetting": state.settings.microphoneUID ?? "__default__",
+            "microphones": state.microphoneDevices.map {
+                ["uid": $0.uid, "name": $0.name, "isDefault": $0.isDefault,
+                 "isBuiltIn": $0.isBuiltIn, "isBluetooth": $0.isBluetooth]
+            },
+            "builtInDisplayOnline": AudioDevices.hasOnlineBuiltInDisplay(),
+            "levels": state.levels.map { Double($0) }
         ]
         do {
             let data = try JSONSerialization.data(withJSONObject: payload, options: [.prettyPrinted, .sortedKeys])
@@ -252,7 +261,7 @@ final class QAController {
                 _ = samples.withUnsafeMutableBytes { data.copyBytes(to: $0) }
                 let started = Date()
                 let message = try await state.transcriber.transcribe(samples: samples, language: language)
-                let text = TextNormalizer.clean(message.text ?? "")
+                let text = TextNormalizer.cleanFinal(message.text ?? "")
                 payload = [
                     "ok": true,
                     "text": text,
@@ -297,64 +306,6 @@ final class QAController {
         if !output.isEmpty,
            let data = try? JSONSerialization.data(withJSONObject: payload, options: [.prettyPrinted, .sortedKeys]) {
             try? data.write(to: URL(fileURLWithPath: output), options: .atomic)
-        }
-    }
-
-    // MARK: Live incremental typing check
-
-    private func liveTypeFixture(path: String, language: String, output: String) {
-        guard !path.isEmpty else { return }
-        Task {
-            var payload: [String: Any] = ["ok": false]
-            do {
-                if !state.activeModelInstalled { throw MurmurError.noModelInstalled }
-                await state.loadActiveModelIfNeeded()
-                guard case .ready = state.engineState else {
-                    throw MurmurError.helperFailed(state.engineState.failureMessage ?? "model not ready")
-                }
-                let data = try Data(contentsOf: URL(fileURLWithPath: path))
-                var samples = [Float](repeating: 0, count: data.count / MemoryLayout<Float>.size)
-                _ = samples.withUnsafeMutableBytes { data.copyBytes(to: $0) }
-                guard let front = NSWorkspace.shared.frontmostApplication else {
-                    throw MurmurError.invalidAudio
-                }
-                let target = front.processIdentifier
-                let writer = LiveTextWriter()
-                writer.beginSession()
-
-                var steps: [[String: Any]] = []
-                let step = 16_000 * 2
-                var end = step
-                while end < samples.count + step {
-                    let prefix = Array(samples.prefix(min(end, samples.count)))
-                    let message = try await state.transcriber.transcribe(samples: prefix, language: language)
-                    let text = TextNormalizer.clean(message.text ?? "")
-                    if !text.isEmpty {
-                        let accepted = writer.replace(with: text, targetPID: target)
-                        steps.append(["text": text, "accepted": accepted])
-                        if !accepted { break }
-                    }
-                    end += step
-                    try? await Task.sleep(nanoseconds: 80_000_000)
-                }
-
-                let finalMessage = try await state.transcriber.transcribe(samples: samples, language: language)
-                let finalText = TextNormalizer.clean(finalMessage.text ?? "")
-                let finalAccepted = writer.replace(with: finalText, targetPID: target)
-                writer.endSession(restoreClipboard: true)
-                payload = [
-                    "ok": true,
-                    "steps": steps,
-                    "final": finalText,
-                    "finalAccepted": finalAccepted
-                ]
-            } catch {
-                payload = ["ok": false, "error": error.localizedDescription]
-            }
-            if !output.isEmpty,
-               let data = try? JSONSerialization.data(withJSONObject: payload, options: [.prettyPrinted, .sortedKeys]) {
-                try? data.write(to: URL(fileURLWithPath: output), options: .atomic)
-            }
         }
     }
 }

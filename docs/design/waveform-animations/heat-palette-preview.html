@@ -1,0 +1,720 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="paper">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Murmur · 燃点 Heat · 0.2.0 调色预览</title>
+<style>
+  :root {
+    --paper: #F2F0E7;
+    --panel: rgba(252, 250, 244, .86);
+    --ink: #13211A;
+    --muted: #66736B;
+    --faint: #8C968E;
+    --line: rgba(19, 33, 26, .14);
+    --line-soft: rgba(19, 33, 26, .08);
+    --sage: #AFC4B4;
+    --sage-deep: #4F7B63;
+    --ember: #EA6F47;
+    --stage-bg: #F6F3E9;
+    --stage-inset: rgba(19, 33, 26, .07);
+    --serif: "Iowan Old Style", "Palatino Linotype", "Songti SC", "STSong", serif;
+    --sans: "Avenir Next", "Helvetica Neue", "PingFang SC", sans-serif;
+    --mono: "SF Mono", "Menlo", "Monaco", monospace;
+  }
+  html[data-theme="ink"] {
+    --stage-bg: #0F1914;
+    --stage-inset: rgba(255, 255, 255, .06);
+  }
+  html[data-theme="slate"] {
+    --stage-bg: #4D595F;
+    --stage-inset: rgba(255, 255, 255, .08);
+  }
+  * { box-sizing: border-box; }
+  html { background: var(--paper); scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    padding-bottom: 118px;
+    background: var(--paper);
+    color: var(--ink);
+    font-family: var(--sans);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+    position: relative;
+  }
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    opacity: .17;
+    mix-blend-mode: multiply;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.82' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.42'/%3E%3C/svg%3E");
+  }
+  main {
+    position: relative;
+    z-index: 1;
+    max-width: 1260px;
+    margin: 0 auto;
+    padding: 0 44px 38px;
+  }
+  .mast {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding-top: 38px;
+    padding-bottom: 18px;
+    border-bottom: 1px solid var(--line-soft);
+    gap: 20px;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    font-family: var(--serif);
+    font-size: 20px;
+    letter-spacing: -.01em;
+  }
+  .brand-bars {
+    display: inline-flex;
+    align-items: center;
+    gap: 2.5px;
+    height: 18px;
+  }
+  .brand-bars i {
+    display: block;
+    width: 2.5px;
+    border-radius: 99px;
+    background: var(--ink);
+  }
+  .brand-bars i:nth-child(1) { height: 6px; opacity: .38; }
+  .brand-bars i:nth-child(2) { height: 14px; opacity: .68; }
+  .brand-bars i:nth-child(3) { height: 18px; }
+  .brand-bars i:nth-child(4) { height: 11px; opacity: .68; background: var(--ember); }
+  .brand-bars i:nth-child(5) { height: 5px; opacity: .38; background: var(--ember); }
+  .stamp {
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: .12em;
+    text-transform: uppercase;
+    color: var(--muted);
+    padding: 7px 11px;
+    border: 1px solid var(--line);
+    border-radius: 99px;
+    white-space: nowrap;
+  }
+  .hero { padding-top: 46px; }
+  .eyebrow {
+    font-family: var(--mono);
+    font-size: 10.5px;
+    letter-spacing: .13em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  h1 {
+    font-family: var(--serif);
+    font-weight: 500;
+    font-size: clamp(46px, 5.7vw, 78px);
+    line-height: 1.06;
+    letter-spacing: -.025em;
+    margin: 26px 0 22px;
+    max-width: 880px;
+  }
+  .lede {
+    max-width: 670px;
+    margin: 0;
+    font-size: 15px;
+    line-height: 1.85;
+    color: var(--muted);
+    letter-spacing: .005em;
+  }
+  .lede em {
+    font-family: var(--mono);
+    font-style: normal;
+    font-size: 12.5px;
+    color: var(--ink);
+    letter-spacing: .02em;
+    white-space: nowrap;
+  }
+  .lede strong { font-weight: 600; color: var(--ink); }
+  .meta-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px 24px;
+    margin-top: 26px;
+    font-family: var(--mono);
+    font-size: 10.5px;
+    letter-spacing: .055em;
+    color: var(--faint);
+  }
+  .meta-row span + span::before {
+    content: "/";
+    margin-right: 24px;
+    color: var(--line);
+  }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px;
+    margin-top: 40px;
+  }
+  .card {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    padding: 22px 24px 18px;
+    border: 1px solid var(--line);
+    border-radius: 22px;
+    background: var(--panel);
+    box-shadow: 0 1px 0 rgba(255, 255, 255, .6) inset;
+    transition: border-color .25s ease, transform .25s ease;
+  }
+  .card:hover { border-color: rgba(19, 33, 26, .27); }
+  .card.chosen { border-color: rgba(79, 123, 99, .48); }
+  .selected-pill {
+    font-family: var(--sans);
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: .04em;
+    color: var(--sage-deep);
+    background: rgba(175, 196, 180, .24);
+    border-radius: 99px;
+    padding: 3px 8px;
+    text-transform: none;
+  }
+  .card-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+  }
+  .card-id {
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+    font-family: var(--mono);
+    font-size: 10.5px;
+    letter-spacing: .11em;
+    color: var(--faint);
+    text-transform: uppercase;
+  }
+  .card-id .idx { color: var(--ink); letter-spacing: .06em; }
+  .card-id .fam { color: var(--faint); }
+  .replay {
+    appearance: none;
+    border: 1px solid var(--line);
+    background: transparent;
+    color: var(--muted);
+    border-radius: 99px;
+    padding: 5px 11px 6px;
+    font-family: var(--sans);
+    font-size: 11px;
+    line-height: 1;
+    letter-spacing: .03em;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    transition: background .2s, color .2s, border-color .2s;
+  }
+  .replay .arrow { font-size: 13px; line-height: .8; transform: translateY(-.5px); }
+  .replay:hover { background: rgba(19, 33, 26, .055); color: var(--ink); border-color: rgba(19, 33, 26, .25); }
+  .replay:focus-visible, .controls button:focus-visible {
+    outline: 2px solid var(--ember);
+    outline-offset: 2px;
+  }
+  .card h2 {
+    font-family: var(--serif);
+    font-size: 25px;
+    font-weight: 500;
+    line-height: 1.2;
+    margin: 15px 0 0;
+    letter-spacing: .015em;
+    display: flex;
+    align-items: baseline;
+    gap: 11px;
+  }
+  .card h2 .en {
+    font-family: var(--serif);
+    font-style: italic;
+    font-size: 14px;
+    font-weight: 400;
+    letter-spacing: .025em;
+    color: var(--muted);
+  }
+  .desc {
+    margin: 7px 0 15px;
+    min-height: 45px;
+    font-size: 12.5px;
+    line-height: 1.8;
+    color: var(--muted);
+    letter-spacing: .01em;
+  }
+  .stage {
+    height: 100px;
+    border-radius: 14px;
+    background: var(--stage-bg);
+    box-shadow: inset 0 0 0 1px var(--stage-inset);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0 18px;
+    overflow: hidden;
+    cursor: pointer;
+    transition: background .4s ease;
+    position: relative;
+  }
+  .stage canvas {
+    display: block;
+    width: 520px;
+    max-width: 100%;
+    height: auto;
+    aspect-ratio: 520 / 60;
+  }
+  .stage-meta {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    margin-top: 9px;
+    font-family: var(--mono);
+    font-size: 9.5px;
+    letter-spacing: .045em;
+    color: var(--faint);
+  }
+  .stage-meta .hint { opacity: .72; }
+  .footnote {
+    margin-top: 28px;
+    padding-top: 16px;
+    border-top: 1px solid var(--line-soft);
+    font-family: var(--mono);
+    font-size: 10px;
+    line-height: 1.8;
+    letter-spacing: .045em;
+    color: var(--faint);
+    max-width: 840px;
+  }
+  .controls {
+    position: fixed;
+    left: 50%;
+    bottom: 20px;
+    transform: translateX(-50%);
+    z-index: 20;
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    max-width: calc(100vw - 24px);
+    padding: 6px 8px;
+    border-radius: 99px;
+    border: 1px solid rgba(255, 255, 255, .11);
+    background: rgba(16, 29, 22, .94);
+    color: #F4F2E8;
+    box-shadow: 0 18px 44px rgba(10, 22, 15, .25), 0 2px 8px rgba(10, 22, 15, .16);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .controls::-webkit-scrollbar { display: none; }
+  .controls .label {
+    font-family: var(--mono);
+    font-size: 9px;
+    letter-spacing: .12em;
+    text-transform: uppercase;
+    color: rgba(244, 242, 232, .43);
+    padding: 0 7px 0 10px;
+    white-space: nowrap;
+  }
+  .controls .tag {
+    font-family: var(--mono);
+    font-size: 9px;
+    letter-spacing: .12em;
+    color: rgba(244, 242, 232, .33);
+    padding: 0 8px 0 4px;
+    white-space: nowrap;
+  }
+  .controls button {
+    appearance: none;
+    border: 0;
+    background: transparent;
+    color: rgba(244, 242, 232, .72);
+    padding: 7px 11px;
+    border-radius: 99px;
+    font-family: var(--sans);
+    font-size: 12px;
+    line-height: 1;
+    letter-spacing: .02em;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background .2s, color .2s;
+  }
+  .controls button:hover { background: rgba(255, 255, 255, .08); color: #fff; }
+  .controls button[aria-pressed="true"] {
+    background: rgba(175, 196, 180, .20);
+    color: #F2F6EF;
+  }
+  .controls .sep {
+    flex: none;
+    width: 1px;
+    height: 17px;
+    background: rgba(255, 255, 255, .13);
+    margin: 0 7px;
+  }
+  .controls #replayAll { color: #F0F4ED; padding-left: 12px; padding-right: 12px; }
+  html.is-frozen .controls { display: none; }
+  html.is-frozen body { padding-bottom: 30px; }
+  @media (max-width: 980px) {
+    main { padding: 0 24px 32px; }
+    .grid { grid-template-columns: 1fr; }
+    .stamp { display: none; }
+    .meta-row span + span::before { margin-right: 12px; }
+    .meta-row { gap: 8px 12px; }
+  }
+  @media (max-width: 560px) {
+    main { padding-left: 16px; padding-right: 16px; }
+    .hero { padding-top: 30px; }
+    h1 { font-size: 42px; margin-top: 20px; }
+    .card { padding: 18px 16px 14px; border-radius: 18px; }
+    .card h2 { font-size: 23px; }
+    .desc { min-height: 0; }
+    .stage { height: 82px; padding: 0 8px; }
+    .controls { justify-content: flex-start; }
+  }
+
+  /* waveform-samples additions */
+  .card.wide { grid-column: 1 / -1; }
+  .card.wide .stage { height: 100px; }
+  .legend { display: inline-flex; align-items: center; gap: 7px; font-size: 11px; color: var(--faint); }
+  .legend i { width: 16px; height: 2.5px; border-radius: 99px; display: inline-block; }
+  .legend .sage { background: var(--sage); }
+  .legend .ember { background: var(--ember); }
+  .card .why { margin: 9px 0 0; font-size: 11px; line-height: 1.75; color: var(--faint); font-family: var(--mono); letter-spacing: .01em; }
+  .card.wide .desc { min-height: 0; }
+  @media (max-width: 980px) { .card.wide { grid-column: auto; } }
+
+  /* heat 0.2.0 preview additions */
+  :root { --preview-w: 520px; }
+  .stage canvas { width: min(var(--preview-w), 100%); }
+  .duo { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; margin-top: 30px; }
+  .card.compare .stage { height: 104px; }
+  .badge { display: inline-flex; align-items: center; gap: 5px; font-family: var(--sans); font-size: 10.5px; font-weight: 600; letter-spacing: .03em; border-radius: 99px; padding: 4px 9px; }
+  .badge.before { background: rgba(19,33,26,.07); color: var(--muted); }
+  .badge.after { background: rgba(226,135,76,.18); color: #A0451C; }
+  .compare h2 { font-size: 27px; }
+  .ramp { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 22px; margin-top: 24px; padding: 14px 18px; border: 1px solid var(--line); border-radius: 16px; background: var(--panel); width: fit-content; max-width: 100%; }
+  .ramp .arrow { font-family: var(--mono); font-size: 11px; color: var(--faint); }
+  .swatch { display: inline-flex; align-items: center; gap: 9px; }
+  .swatch i { display: block; width: 24px; height: 24px; border-radius: 8px; box-shadow: inset 0 0 0 1px rgba(19,33,26,.10), 0 1px 2px rgba(19,33,26,.10); }
+  .swatch b { display: block; font-size: 11.5px; font-weight: 600; letter-spacing: .02em; color: var(--ink); line-height: 1.25; }
+  .swatch em { display: block; font-style: normal; font-family: var(--mono); font-size: 9.5px; letter-spacing: .035em; color: var(--faint); line-height: 1.35; }
+  .headline-notes { display: flex; flex-wrap: wrap; gap: 8px 26px; margin-top: 18px; font-size: 11.5px; color: var(--faint); line-height: 1.6; }
+  .headline-notes b { color: var(--muted); font-weight: 600; }
+  .live-dot { display: inline-block; width: 6px; height: 6px; border-radius: 99px; background: var(--ember); margin-right: 5px; vertical-align: 1px; }
+  @media (max-width: 980px) { .duo { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<main>
+  <div class="mast">
+    <div class="brand" aria-label="Murmur">
+      <span class="brand-bars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+      <span>Murmur</span>
+    </div>
+    <div class="stamp">Design archive · 燃点 Heat · 0.2.0</div>
+  </div>
+
+  <header class="hero">
+    <div class="eyebrow">HUD / 聆听声纹 / 01 燃点 Heat / 0.2.0 最终色阶</div>
+    <h1>灰绿，暖橙，<br>再到鲜橙。</h1>
+    <p class="lede">同一个声音、同样的高度与滚动，只改色阶与透明度。左边是迭代前的声纹（灰绿 + 亮橙），右边是 Murmur 0.2.0 采用的最终色阶——<strong>音量从小到大会依次经过 灰绿 → 暖橙 → 鲜橙：越说越暖，越响越鲜亮</strong>。</p>
+
+    <div class="ramp" aria-label="音量与颜色的关系">
+      <span class="swatch"><i style="background:#AFC4B4"></i><span><b>安静 · 灰绿</b><em>#AFC4B4 · opacity 0.62</em></span></span>
+      <span class="arrow">音量 ↗</span>
+      <span class="swatch"><i style="background:#E2874C"></i><span><b>中等 · 暖橙</b><em>#E2874C · opacity ↑</em></span></span>
+      <span class="arrow">↗</span>
+      <span class="swatch"><i style="background:#F66B1F"></i><span><b>大声 · 鲜橙</b><em>#F66B1F · opacity 1.0</em></span></span>
+    </div>
+    <div class="headline-notes">
+      <span><span class="live-dot"></span><b>实时动画</b>：自动循环一段说话与停顿</span>
+      <span><b>高度与滚动</b>：保持不变</span>
+      <span><b>只改</b>：颜色 · 透明度</span>
+    </div>
+  </header>
+
+  <section class="duo" aria-label="改前改后对比">
+    <article class="card compare">
+      <div class="card-top">
+        <div class="card-id"><span class="idx">BEFORE</span><span class="fam">燃点 Heat · 迭代前</span></div>
+        <span class="badge before">旧色阶</span>
+      </div>
+      <h2>灰绿 → 亮橙</h2>
+      <p class="desc">安静是灰绿，声音大了才变成较亮的橙；中间没有单独的暖橙档，橙偏粉亮。</p>
+      <div class="stage"><canvas id="before" role="img" aria-label="迭代前 燃点聆听动画"></canvas></div>
+      <div class="stage-meta"><span>2× preview · 实际 260 × 30 pt</span><span class="hint">旧色阶 · sage → ember</span></div>
+    </article>
+
+    <article class="card compare chosen">
+      <div class="card-top">
+        <div class="card-id"><span class="idx">AFTER</span><span class="fam">燃点 Heat · 0.2.0 最终色阶</span></div>
+        <span class="badge after">已采用 · 0.2.0</span>
+      </div>
+      <h2>灰绿 → 暖橙 → 鲜橙</h2>
+      <p class="desc">安静是灰绿，中等音量是暖橙，大声变成鲜橙；音量越大越暖、越鲜亮，同时变得更不透明。</p>
+      <div class="stage"><canvas id="after" role="img" aria-label="0.2.0 燃点聆听动画"></canvas></div>
+      <div class="stage-meta"><span>2× preview · 实际 260 × 30 pt</span><span class="hint">新色阶 · 灰绿 → 暖橙 → 鲜橙</span></div>
+    </article>
+  </section>
+
+  <p class="footnote">独立设计档案 · 左边复现迭代前（0.1.0）的色阶；右边是 Murmur 0.2.0 采用的 灰绿 → 暖橙 → 鲜橙 色阶。<br>切到「一直响亮 / 安静」可以看同一音量下的差别；切到「实际大小」可以看 260 × 30 pt 的真实观感。</p>
+</main>
+
+<div class="controls" role="group" aria-label="预览控制">
+  <span class="label">底色</span>
+  <button type="button" data-bg="paper" aria-pressed="true">纸白</button>
+  <button type="button" data-bg="ink" aria-pressed="false">深墨</button>
+  <button type="button" data-bg="slate" aria-pressed="false">中灰</button>
+  <span class="sep" aria-hidden="true"></span>
+  <span class="label">声音</span>
+  <button type="button" data-sound="speech" aria-pressed="true">说话循环</button>
+  <button type="button" data-sound="loud" aria-pressed="false">一直响亮</button>
+  <button type="button" data-sound="quiet" aria-pressed="false">安静</button>
+  <span class="sep" aria-hidden="true"></span>
+  <span class="label">大小</span>
+  <button type="button" data-zoom="2" aria-pressed="true">2×</button>
+  <button type="button" data-zoom="1" aria-pressed="false">实际大小</button>
+  <span class="sep" aria-hidden="true"></span>
+  <span class="label">速度</span>
+  <button type="button" data-speed="1" aria-pressed="true">1×</button>
+  <button type="button" data-speed="0.5" aria-pressed="false">0.5×</button>
+  <span class="sep" aria-hidden="true"></span>
+  <button type="button" id="replayAll">↻ 全部重播</button>
+  <span class="sep" aria-hidden="true"></span>
+  <span class="tag">PROTOTYPE</span>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  const W = 260, H = 30, N = 28, BAR = 2.5, GAP = (W - N * BAR) / (N - 1);
+  const TAU = Math.PI * 2;
+  const SAGE = '#AFC4B4', EMBER = '#EA6F47';
+  const HEAT_QUIET = '#AFC4B4', HEAT_MID = '#E2874C', HEAT_HOT = '#F66B1F';
+  const SAMPLE_INTERVAL = 0.08;
+  const LOOP = 9.8;
+  const PHRASES = [[0.35, 2.85], [3.55, 5.95], [6.45, 8.95]];
+
+  const clamp = (x, lo = 0, hi = 1) => Math.max(lo, Math.min(hi, x));
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const seg = (x, a, b) => clamp((x - a) / (b - a));
+  const smoothstep = (a, b, x) => { const t = seg(x, a, b); return t * t * (3 - 2 * t); };
+  const cx = i => i * (BAR + GAP) + BAR / 2;
+
+  function hexToRgb(hex) {
+    const n = parseInt(hex.slice(1), 16);
+    return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+  }
+  function mixRgb(a, b, t) {
+    const A = hexToRgb(a), B = hexToRgb(b);
+    return [Math.round(lerp(A[0], B[0], t)), Math.round(lerp(A[1], B[1], t)), Math.round(lerp(A[2], B[2], t))];
+  }
+  function mixColor(a, b, t) { const c = mixRgb(a, b, t); return `rgb(${c[0]}, ${c[1]}, ${c[2]})`; }
+
+  function quietLevel(t) { return clamp(0.045 + 0.015 * (0.5 + 0.5 * Math.sin(t * 1.7))); }
+  function loudLevel(t) {
+    const x = ((t % LOOP) + LOOP) % LOOP;
+    const syllable = 0.5 + 0.5 * Math.sin(x * TAU * 3.05 + 0.55 * Math.sin(x * 2.1));
+    const word = 0.55 + 0.45 * Math.sin(x * TAU * 0.62 + 1.1);
+    return clamp(0.67 + 0.26 * (0.35 + 0.65 * syllable) * (0.65 + 0.35 * word) + 0.045 * Math.sin(x * TAU * 4.5), 0.03, 0.98);
+  }
+  function speechLevel(t) {
+    if (t < 0) return quietLevel(t);
+    const x = ((t % LOOP) + LOOP) % LOOP;
+    let env = 0;
+    for (const [a, b] of PHRASES) {
+      const u = seg(x, a, b);
+      if (u > 0 && u < 1) env = Math.max(env, smoothstep(0, 0.06, u) * (1 - smoothstep(0.94, 1, u)));
+    }
+    if (env <= 0) return quietLevel(t);
+    const syllable = 0.5 + 0.5 * Math.sin(x * TAU * 3.05 + 0.55 * Math.sin(x * 2.1));
+    const word = 0.55 + 0.45 * Math.sin(x * TAU * 0.62 + 1.1);
+    const accent = 0.5 + 0.5 * Math.sin(x * TAU * 4.5 + 0.4);
+    const core = 0.12 + 0.76 * (0.25 + 0.75 * syllable) * (0.65 + 0.35 * word) + 0.09 * (accent - 0.5);
+    return clamp(lerp(quietLevel(t), core, env), 0.03, 0.98);
+  }
+
+  let soundMode = 'speech';
+  function levelAtTime(t) {
+    if (soundMode === 'quiet') return quietLevel(t);
+    if (soundMode === 'loud') return loudLevel(t);
+    return speechLevel(t);
+  }
+  function sampledLevel(t) {
+    if (t <= 0) return levelAtTime(0);
+    const i = Math.floor(t / SAMPLE_INTERVAL);
+    const u = t / SAMPLE_INTERVAL - i;
+    const a = levelAtTime(i * SAMPLE_INTERVAL);
+    const b = levelAtTime((i + 1) * SAMPLE_INTERVAL);
+    return lerp(a, b, u * u * (3 - 2 * u));
+  }
+
+  function roundRect(ctx, x, y, w, h, r) {
+    r = Math.min(r, w / 2, h / 2);
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.lineTo(x + w - r, y);
+    ctx.arcTo(x + w, y, x + w, y + r, r);
+    ctx.lineTo(x + w, y + h - r);
+    ctx.arcTo(x + w, y + h, x + w - r, y + h, r);
+    ctx.lineTo(x + r, y + h);
+    ctx.arcTo(x, y + h, x, y + h - r, r);
+    ctx.lineTo(x, y + r);
+    ctx.arcTo(x, y, x + r, y, r);
+    ctx.closePath();
+  }
+  function setShadow(ctx, alpha = 0.36, blur = 3) {
+    ctx.shadowColor = `rgba(0, 0, 0, ${alpha})`;
+    ctx.shadowBlur = blur;
+    ctx.shadowOffsetX = 0;
+    ctx.shadowOffsetY = 1.2;
+  }
+  function drawBar(ctx, centerX, centerY, w, h, color, alpha) {
+    if (alpha <= 0.004 || h <= 0.12 || w <= 0.08) return;
+    ctx.globalAlpha = clamp(alpha);
+    ctx.fillStyle = color;
+    roundRect(ctx, centerX - w / 2, centerY - h / 2, w, h, Math.min(w / 2, h / 2));
+    ctx.fill();
+    ctx.globalAlpha = 1;
+  }
+  function heightFor(level) { return 3.5 + Math.pow(clamp(level), 0.90) * (H - 5); }
+
+  function heatRgb(level) {
+    const n = clamp(level);
+    const a = smoothstep(0.12, 0.48, n);
+    const b = smoothstep(0.56, 0.90, n);
+    const quiet = hexToRgb(HEAT_QUIET), mid = hexToRgb(HEAT_MID), hot = hexToRgb(HEAT_HOT);
+    const warm = [lerp(quiet[0], mid[0], a), lerp(quiet[1], mid[1], a), lerp(quiet[2], mid[2], a)];
+    return [lerp(warm[0], hot[0], b), lerp(warm[1], hot[1], b), lerp(warm[2], hot[2], b)];
+  }
+
+  // 迭代前: sage → ember, opacity 0.48 → 1.0
+  function drawBefore(ctx, t) {
+    ctx.save();
+    setShadow(ctx, 0.36, 3);
+    for (let i = 0; i < N; i++) {
+      const age = N - 1 - i;
+      const n = clamp(sampledLevel(t - age * SAMPLE_INTERVAL));
+      const heat = smoothstep(0.35, 0.90, n);
+      const alpha = 0.48 + 0.52 * smoothstep(0.06, 0.78, n);
+      drawBar(ctx, cx(i), H / 2, BAR, heightFor(n), mixColor(SAGE, EMBER, heat), alpha);
+    }
+    ctx.restore();
+  }
+
+  // 0.2.0 final: grey-green → warm orange → vivid orange as volume rises; opacity 0.62 → 1.0
+  function drawAfter(ctx, t) {
+    ctx.save();
+    setShadow(ctx, 0.36, 3);
+    for (let i = 0; i < N; i++) {
+      const age = N - 1 - i;
+      const n = clamp(sampledLevel(t - age * SAMPLE_INTERVAL));
+      const rgb = heatRgb(n);
+      const alpha = 0.62 + 0.38 * smoothstep(0.06, 0.78, n);
+      drawBar(ctx, cx(i), H / 2, BAR, heightFor(n), `rgb(${Math.round(rgb[0])}, ${Math.round(rgb[1])}, ${Math.round(rgb[2])})`, alpha);
+    }
+    ctx.restore();
+  }
+
+  const params = new URLSearchParams(location.search);
+  const freezeParam = params.get('freeze');
+  const frozen = freezeParam !== null && freezeParam !== '' ? Number(freezeParam) : null;
+  const soundParam = params.get('sound');
+  if (['speech', 'quiet', 'loud'].includes(soundParam)) soundMode = soundParam;
+  const themeParam = params.get('theme');
+  if (['paper', 'ink', 'slate'].includes(themeParam)) document.documentElement.dataset.theme = themeParam;
+
+  const canvases = [
+    { el: document.getElementById('before'), draw: drawBefore },
+    { el: document.getElementById('after'), draw: drawAfter }
+  ];
+  const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+  canvases.forEach(item => {
+    item.ctx = item.el.getContext('2d');
+    item.el.width = Math.round(520 * dpr);
+    item.el.height = Math.round(60 * dpr);
+    item.scale = 2 * dpr;
+  });
+
+  let simTime = 0;
+  let lastNow = performance.now();
+  let speed = 1;
+
+  function render(item, t) {
+    const ctx = item.ctx;
+    ctx.setTransform(item.scale, 0, 0, item.scale, 0, 0);
+    ctx.clearRect(0, 0, W, H);
+    item.draw(ctx, t);
+  }
+
+  function frame(now) {
+    const dt = Math.min(0.05, (now - lastNow) / 1000);
+    lastNow = now;
+    if (frozen === null) simTime += dt * speed;
+    canvases.forEach(item => render(item, frozen !== null ? frozen : simTime));
+    requestAnimationFrame(frame);
+  }
+
+  const themeButtons = Array.from(document.querySelectorAll('[data-bg]'));
+  function syncThemeButtons() {
+    const theme = document.documentElement.dataset.theme || 'paper';
+    themeButtons.forEach(btn => btn.setAttribute('aria-pressed', String(btn.dataset.bg === theme)));
+  }
+  themeButtons.forEach(btn => btn.addEventListener('click', () => {
+    document.documentElement.dataset.theme = btn.dataset.bg;
+    syncThemeButtons();
+  }));
+  syncThemeButtons();
+
+  const soundButtons = Array.from(document.querySelectorAll('[data-sound]'));
+  function syncSoundButtons() {
+    soundButtons.forEach(btn => btn.setAttribute('aria-pressed', String(btn.dataset.sound === soundMode)));
+  }
+  soundButtons.forEach(btn => btn.addEventListener('click', () => {
+    soundMode = btn.dataset.sound;
+    syncSoundButtons();
+  }));
+  syncSoundButtons();
+
+  const zoomButtons = Array.from(document.querySelectorAll('[data-zoom]'));
+  function syncZoomButtons() {
+    const w = document.documentElement.style.getPropertyValue('--preview-w') || '520px';
+    zoomButtons.forEach(btn => btn.setAttribute('aria-pressed', String((btn.dataset.zoom === '1' ? '260px' : '520px') === w.trim())));
+  }
+  zoomButtons.forEach(btn => btn.addEventListener('click', () => {
+    document.documentElement.style.setProperty('--preview-w', btn.dataset.zoom === '1' ? '260px' : '520px');
+    syncZoomButtons();
+  }));
+  syncZoomButtons();
+
+  const speedButtons = Array.from(document.querySelectorAll('[data-speed]'));
+  function syncSpeedButtons() {
+    speedButtons.forEach(btn => btn.setAttribute('aria-pressed', String(Number(btn.dataset.speed) === speed)));
+  }
+  speedButtons.forEach(btn => btn.addEventListener('click', () => {
+    speed = Number(btn.dataset.speed) || 1;
+    syncSpeedButtons();
+  }));
+  syncSpeedButtons();
+
+  document.getElementById('replayAll').addEventListener('click', () => { simTime = 0; });
+  document.addEventListener('visibilitychange', () => { lastNow = performance.now(); });
+  if (frozen !== null) simTime = frozen;
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

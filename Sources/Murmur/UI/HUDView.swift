@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 struct HUDView: View {
@@ -84,10 +85,10 @@ struct HUDView: View {
                 levelStart: state.levelEpoch,
                 levelInterval: AudioRecorder.levelEmissionInterval,
                 live: true,
-                tint: DS.sage,
-                accent: DS.ember,
-                barWidth: 2.5,
-                minOpacity: 0.55
+                quietTint: DS.waveQuiet,
+                warmTint: DS.waveWarm,
+                vividTint: DS.waveVivid,
+                barWidth: 2.5
             )
             .frame(width: 260, height: 30)
             .shadow(color: Color.black.opacity(0.42), radius: 2.2, x: 0, y: 1.2)
@@ -360,10 +361,10 @@ private struct VoiceWaveform: View {
     let levelStart: TimeInterval
     let levelInterval: TimeInterval
     let live: Bool
-    let tint: Color
-    let accent: Color
+    let quietTint: Color
+    let warmTint: Color
+    let vividTint: Color
     var barWidth: CGFloat = 4
-    var minOpacity: Double = 0.28
 
     var body: some View {
         TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: !live)) { timeline in
@@ -379,21 +380,58 @@ private struct VoiceWaveform: View {
                     return min(1, max(0, (t - levelStart) / levelInterval))
                 }()
                 let eased = blend * blend * (3 - 2 * blend)
+                // Noise-gated auto-gain for display. Normal speaking often
+                // sits around 0.05–0.2 on the absolute dB scale, so the old
+                // fixed mapping looked almost flat. First subtract a robust
+                // recent floor (the third-lowest bar) plus a margin so room
+                // hum, keyboard ticks and air noise stay at the baseline;
+                // then normalize what remains against the loudest recent bar
+                // so louder syllables go higher. The floor and margin also
+                // keep a silent strip completely still.
+                let recent = levels + previousLevels
+                let sorted = recent.sorted()
+                let noise = sorted.isEmpty ? 0 : sorted[min(2, sorted.count - 1)]
+                let peak = sorted.last ?? 0
+                let gate = max(0.05, noise + 0.04)
+                let span = max(0.06, peak - gate)
+                let quiet = NSColor(quietTint).usingColorSpace(.sRGB)
+                let warm = NSColor(warmTint).usingColorSpace(.sRGB)
+                let vivid = NSColor(vividTint).usingColorSpace(.sRGB)
 
                 for index in 0..<count {
                     let idx = min(index, levels.count - 1)
                     let target = Double(levels[idx])
                     let from = previousLevels.indices.contains(idx) ? Double(previousLevels[idx]) : target
                     let level = from + (target - from) * eased
-                    // A slow, low-amplitude breathing texture. The main scroll
-                    // comes from the level history; both are deliberately calm.
-                    let ripple = live ? (0.5 + 0.5 * sin(t * 1.15 + Double(index) * 0.36)) * 0.026 : 0
-                    let normalized = min(1.0, max(0.0, level + ripple))
-                    let height = CGFloat(4 + pow(normalized, 0.72) * Double(size.height - 6))
+                    let gated = min(1.0, max(0.0, (CGFloat(level) - gate) / span))
+                    // Breathing texture only while there is an actual voice
+                    // signal; a silent strip must not move on its own.
+                    let voiced = smoothstep(0.12, 0.50, Double(gated))
+                    let ripple = live ? (0.5 + 0.5 * sin(t * 1.15 + Double(index) * 0.36)) * 0.030 * voiced : 0
+                    let normalized = min(1.0, max(0.0, pow(Double(gated), 0.85) + ripple))
+                    // Quiet still has a readable 4.4 pt base; speech swings up
+                    // to nearly the full 30 pt strip, and louder syllables go
+                    // higher instead of plateauing at mid-height.
+                    let height = CGFloat(4.4 + normalized * Double(size.height - 1.5 - 4.4))
                     let x = startX + CGFloat(index) * (barWidth + gap)
                     let rect = CGRect(x: x, y: midY - height / 2, width: barWidth, height: height)
-                    let opacity = minOpacity + (1 - minOpacity) * Double(index) / Double(max(count - 1, 1))
-                    let color = index >= count - 6 ? accent : tint
+                    // Heat: rising volume walks the strip from quiet grey-green
+                    // through warm orange to vivid orange. Color follows
+                    // amplitude, never position.
+                    let warming = CGFloat(smoothstep(0.12, 0.48, normalized))
+                    let brightening = CGFloat(smoothstep(0.56, 0.90, normalized))
+                    let opacity = 0.76 + 0.24 * smoothstep(0.05, 0.80, normalized)
+                    let color: Color
+                    if let quiet, let warm, let vivid {
+                        let red = Self.mix(Self.mix(quiet.redComponent, warm.redComponent, warming), vivid.redComponent, brightening)
+                        let green = Self.mix(Self.mix(quiet.greenComponent, warm.greenComponent, warming), vivid.greenComponent, brightening)
+                        let blue = Self.mix(Self.mix(quiet.blueComponent, warm.blueComponent, warming), vivid.blueComponent, brightening)
+                        color = Color(nsColor: NSColor(
+                            srgbRed: red, green: green, blue: blue, alpha: 1
+                        ))
+                    } else {
+                        color = brightening > 0.5 ? vividTint : (warming > 0.5 ? warmTint : quietTint)
+                    }
                     context.fill(
                         Path(roundedRect: rect, cornerRadius: barWidth / 2),
                         with: .color(color.opacity(opacity))
@@ -402,5 +440,14 @@ private struct VoiceWaveform: View {
             }
         }
         .accessibilityHidden(true)
+    }
+
+    private func smoothstep(_ lower: Double, _ upper: Double, _ value: Double) -> Double {
+        let t = min(1, max(0, (value - lower) / max(upper - lower, 0.0001)))
+        return t * t * (3 - 2 * t)
+    }
+
+    private static func mix(_ a: CGFloat, _ b: CGFloat, _ amount: CGFloat) -> CGFloat {
+        a + (b - a) * amount
     }
 }

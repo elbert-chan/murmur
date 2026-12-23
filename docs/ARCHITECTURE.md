@@ -19,10 +19,9 @@ Sources/Murmur/
 │   ├── HotkeyMonitor.swift   CGEventTap for hold key, hands-free chord, Esc
 │   └── TranscriptionClient.swift  JSON-lines bridge to the Node helper
 ├── Dictation/
-│   ├── TextNormalizer.swift  conservative cleanup and prefix helpers
-│   ├── TextInserter.swift    AX focus check, clipboard snapshot/restore, ⌘V
-│   ├── LiveTextWriter.swift  live draft updates and final corrections
-│   └── LiveCanonicalPolicy.swift  append-only fallback without a draft model
+│   ├── TextNormalizer.swift  conservative cleanup and cleanFinal
+│   ├── NumberNormalizer.swift  deterministic Chinese/English numeral → digit pass
+│   └── TextInserter.swift    AX focus check, clipboard snapshot/restore, ⌘V
 ├── Domain/
 │   ├── Localization.swift    AppLanguage, ResolvedAppLanguage, L10n lookup
 │   ├── Models.swift          settings, activity/HUD types, errors, UI enums
@@ -93,32 +92,25 @@ These defaults are used only when no settings are saved. `SettingsStore.load()` 
 ```
 hotkey ──▶ AppState.beginRecording
               ├─ AVCaptureSession (16 kHz mono Float32 in memory)
-              ├─ HUD .listening (260×30 voice strip)
-              └─ streamStart → streamAudio … → streamUpdate
-                                        │
-                                        ▼
-                              applyStreamingUpdate
-                                        │ appended suffix only
-                                        ▼
-                              LiveTextWriter → ⌘V into focused input
+              └─ HUD .listening (260×30 voice strip)
 ```
 
-On release the flow becomes:
+On release (or the second hands-free shortcut press) the flow becomes:
 
 ```
 release / second shortcut
   └─ finishRecording
        ├─ HUD .transcribing (quiet breathing line)
-       ├─ finishStreamingDraft: feed tail → finalize stream
-       ├─ final model pass over the full PCM buffer
-       ├─ LiveTextWriter.replace(final) — Backspace divergent suffix, paste suffix
+       ├─ active final model transcribes the full PCM buffer
+       ├─ TextNormalizer.cleanFinal (cleanup + Arabic digit normalization)
+       ├─ TextInserter.insert — one clipboard + ⌘V paste into the focused field
        ├─ HistoryStore.add
        └─ HUD .settled (句读 / Full Stop, ~1.8 s) → hidden
 ```
 
 ### Recording
 
-`AudioRecorder` uses an input-only `AVCaptureSession` with `AVCaptureAudioDataOutput.audioSettings` requesting 16 kHz mono Float32. This avoids `AVAudioEngine`'s implicit output/aggregate device, which can fail silently when the system default output is a Bluetooth headset. `AudioRecorder.snapshotSamples()` exposes a lock-protected copy for live transcription; the full buffer (max 3 minutes) is passed to the final pass.
+`AudioRecorder` uses an input-only `AVCaptureSession` with `AVCaptureAudioDataOutput.audioSettings` requesting 16 kHz mono Float32. This avoids `AVAudioEngine`'s implicit output/aggregate device, which can fail silently when the system default output is a Bluetooth headset. `AudioRecorder.snapshotSamples()` exposes a lock-protected copy for the capture watchdog; the full buffer (max 3 minutes) is passed to the final transcription after capture stops.
 
 If no microphone was explicitly chosen and the system default is Bluetooth, `AppState` selects the built-in microphone before starting capture. If the input later delivers no buffers for 1.2 s, it only shows a warning; it never restarts the capture session from inside an audio callback.
 
@@ -135,47 +127,25 @@ Requests and responses are newline-delimited JSON over stdin/stdout.
 | Command | Purpose |
 |---|---|
 | `load {modelPath}` | Load or reuse the final model |
-| `transcribe {pcm, language}` | Full-clip final pass |
-| `streamStart {modelPath, language}` | Start a draft stream (loads the draft model if needed) |
-| `streamAudio {pcm}` | Feed a 16 kHz Float32 chunk; returns `committed`, `tentative`, `full` |
-| `streamFinish` | Flush and return final draft text |
-| `streamCancel` | Reset and dispose the active draft stream |
-| `cancel` | Abort the in-flight final transcription |
+| `transcribe {pcm, language}` | Full-clip transcription (the only transcription path) |
+| `cancel` | Abort the in-flight transcription |
 | `shutdown` | Exit helper |
 
-`HelperMessage` exposes `committed`, `tentative`, and `full`. `full` is what lets the app keep live text flowing when `committed` stalls.
+`HelperMessage` carries the final text, detected language, backend and timings for a completed `transcribe` request. There is no streaming or partial-transcription protocol.
 
-### Live draft policy
+### Final transcription and clipboard safety
 
-While recording, `runStreamingDraft` polls new audio every 180 ms and feeds it in ~200 ms slices.
+On release, the app transcribes the complete buffer with the active final model (Qwen3-ASR 0.6B by default on Chinese systems, Whisper Large v3 Turbo on English systems). No text is inserted while the user is still speaking: the finished utterance appears at the caret in one piece after the local transcription completes.
 
-1. Prefer `committed` when it grows.
-2. `transcribe.cpp`'s `committed` can stop advancing mid-sentence on long audio while `full` keeps growing. In that case `applyStreamingUpdate` uses the common prefix of two consecutive `full` hypotheses as the new stable boundary.
-3. Only text that starts with the already-inserted text is written. If a new hypothesis contradicts what is shown, no correction is forced during recording; the final pass will settle it.
+Before insertion and history, the final text passes `TextNormalizer.cleanFinal`: ordinary cleanup followed by `NumberNormalizer.normalize`. The normalizer is a deterministic local writing-standard pass because Qwen3-ASR does not support transcribe.cpp's `itn` feature: exact Chinese counts from ten up, dates, clock times, money, percentages, units, versions and phone numbers become Arabic digits. 1–9 ordinary counts, all approximations (两三个人 / 一百多人 / 大约十个人), English number words, idioms, fractions and fixed phrases stay as spoken. It rejects malformed numeral runs such as 万一 and uses discourse-aware ordinals: 第一章 / 第一点 / 第一次 stay Chinese while 第1名 / 第2题 / 排名第二 use digits.
 
-`LiveTextWriter` maps that growing text to the input field: it computes the common prefix with `insertedText`, sends Backspace for the removed tail, writes the suffix to the pasteboard, posts `⌘V`, and updates its bookkeeping. During normal live drafting the suffix is append-only, so no visible rewriting occurs.
-
-`LiveCanonicalPolicy` + `runLiveTranscription` remain as a fallback when the streaming model is not installed. They use the active final model, strip punctuation, and commit only prefixes shared by two hypotheses. This path is less smooth and is not used when the streaming model is present.
-
-### Final correction and clipboard safety
-
-On release, the app feeds the remaining samples to the stream, finalizes it, then transcribes the complete buffer with the active final model (Qwen3-ASR 0.6B by default on Chinese systems, Whisper Large v3 Turbo on English systems). The authoritative text is passed to `LiveTextWriter.replace`.
-
-A large final correction can require hundreds of Backspaces followed by one `⌘V`. `endSession` therefore uses an adaptive clipboard restore delay:
-
-```
-min(4.5s, 0.6s + 0.012s × backspaceCount + 0.003s × pastedCharacters)
-```
-
-This keeps the suffix on the pasteboard until the target editor has drained the key-event queue. The restore is skipped if `NSPasteboard.general.changeCount` changed in the meantime (the user copied something else).
-
-`TextInserter` falls back to copy-only if focus moved or the focused control is clearly non-text. It snapshots all pasteboard items and restores them only when the clipboard is still ours.
+`TextInserter.insert` pastes the text with the clipboard and one `⌘V`. It snapshots all pasteboard items and, when "restore clipboard" is on, restores them 0.45 s later only if the clipboard still holds our text. It falls back to copy-only if focus moved or the focused control is clearly non-text. Because nothing is inserted before the final pass, Esc during recording produces no text to retract, and Esc during transcription cancels the pending helper request.
 
 ### HUD
 
 `HUDController` owns a non-activating, click-through `NSPanel` (620×170 pt). `HUDView` renders content in a 260×30 pt strip near the bottom:
 
-- `.listening` — `VoiceWaveform` driven by `state.levels`;
+- `.listening` — `VoiceWaveform` driven by `state.levels`. The selected **01 燃点 / Heat** design makes height, opacity and color follow each bar's own amplitude: grey-green when quiet, warm orange at medium volume, vivid orange at loud peaks — never a fixed right-side accent. A noise-gated auto-gain (adaptive floor from the third-lowest recent bar, plus a 4 pt margin) keeps room noise at the 4.4 pt baseline and stills the strip at rest; above the gate, the loudest recent bar normalizes heights up to 28.5 pt. Archived in `docs/design/waveform-animations/`;
 - `.transcribing` — `QuietWaveform`, a low-amplitude breathing line;
 - `.settled` — `FullStopMark`: the wave gathers into a 10 pt hollow full stop, pulses once, then fades;
 - `.hint` — a compact two-row capsule after onboarding: one row for hold-to-talk and one for hands-free, shown only when hands-free is enabled. The copy is localized through `L10n`; there is no title, icon block, or wordmark.
@@ -183,7 +153,7 @@ This keeps the suffix on the pasteboard until the target editor has drained the 
 
 The success path never displays transcript text, model names, timing, or a large result card. The selected completion animation (05 句读 / Full Stop) is archived in `docs/design/hud-animations/`.
 
-The listening strip is intentionally slow: `AudioRecorder` emits a smoothed RMS level every 80 ms, `AppState` keeps the previous and current 28-bar histories plus the update epoch, and `VoiceWaveform` interpolates between them with smoothstep. A full sweep takes about 2.24 s; a small ripple (1.15 rad/s) adds a breathing texture.
+The listening strip is intentionally slow: `AudioRecorder` emits a smoothed RMS level every 80 ms (mapped from -55…-12 dB, 45 ms attack / 130 ms release), `AppState` keeps the previous and current 28-bar histories plus the update epoch, and `VoiceWaveform` interpolates between them with smoothstep. A full sweep takes about 2.24 s. Display height uses noise-gated auto-gain: the recent floor is the third-lowest of the 56 current/previous bars, the gate is that floor + 4 pt with a 5 pt minimum, and the remainder is normalized to the loudest recent bar. The breathing ripple is scaled by voice activity, so silent bars are still; the quiet color is `#96B3A1`.
 
 ### Model management
 
@@ -193,13 +163,12 @@ The listening strip is intentionally slow: `AudioRecorder` emits a smoothed RMS 
 ~/Library/Application Support/Murmur/Models/
 ```
 
-The live draft model is marked `isLiveDraftOnly` and is excluded from final-model choices. When Live typing is enabled and the draft model is missing, it is downloaded automatically. The mirror preference (`preferMirror`, stored as `true` on Chinese first launch and `false` on English first launch) selects `hf-mirror.com` or `huggingface.co` for all model downloads.
+Four models are offered: Qwen3-ASR 0.6B / 1.7B, SenseVoice Small, and Whisper Large v3 Turbo. The mirror preference (`preferMirror`, stored as `true` on Chinese first launch and `false` on English first launch) selects `hf-mirror.com` or `huggingface.co` for all model downloads. The retired Nemotron live-draft model is no longer in the catalog; on startup `ModelStore.removeRetiredLiveDraftArtifacts()` deletes its leftover GGUF and partial download files from `Models/` once, so old installs do not keep ~716 MB of unused data.
 
 ### State ownership
 
 - `AppState` is `@MainActor`; it owns activity state, settings, history, model state, and dictation orchestration.
 - `AudioRecorder`, `TranscriptionClient`, `ModelStore`, and `HotkeyMonitor` are not actors; they use locks/queues and call back onto the main actor.
-- `LiveTextWriter` is `@MainActor` and must be used from the main actor.
 - `L10n` is process-wide static state. `AppState` owns its lifecycle: it applies the saved `uiLanguage` during initialization and reapplies it when the setting changes.
 - UI views observe `AppState` via `@EnvironmentObject`; local view state uses the small `ViewState` helper with `@StateObject`.
 
@@ -209,12 +178,12 @@ The live draft model is marked `isLiveDraftOnly` and is excluded from final-mode
 |---|---|
 | Microphone denied | HUD asks for permission and opens permissions/onboarding |
 | No audio buffers | Warning toast at 1.2 s; on release the HUD shows a “No microphone audio” error |
-| Draft model missing | Falls back to the active final model's pseudo-stream |
-| Draft model fails to load | Falls back to the active final model's pseudo-stream during the same take |
-| Focus leaves target / non-text focus | Live writing stops; final text goes to clipboard with a toast |
-| Final pass fails but draft exists | Draft is kept; final draft fallback is used if available |
-| Final pass empty | Existing live draft is kept, or a failure HUD is shown |
-| Esc during recording/transcribing | Stream is canceled, inserted live text removed, clipboard restored |
+| Recording too short / too quiet | HUD explains why; nothing is inserted |
+| Focus moved / non-text focus | Final transcript is copied to the clipboard with a toast |
+| Final pass fails | Failure HUD; nothing is inserted |
+| Final pass empty | Failure HUD (“没有听清”); nothing is inserted |
+| Esc during recording | Recording stops; nothing is inserted |
+| Esc during transcription | In-flight helper request is cancelled; nothing is inserted |
 | English string missing | The Simplified Chinese source string is shown; no raw key or crash |
 
 ## Data locations
@@ -225,15 +194,16 @@ The live draft model is marked `isLiveDraftOnly` and is excluded from final-mode
 | History | `~/Library/Application Support/Murmur/history.json` |
 | Logs | `~/Library/Application Support/Murmur/Logs/` |
 | Settings | UserDefaults key `murmur.settings.v1` (includes `uiLanguage` and `languageCode`) |
-| Live audio | Memory only (max 3 minutes) |
+| Audio buffer | Memory only (max 3 minutes) |
 
 No network request is made except model downloads.
 
 ## Release and distribution
 
 - `Resources/Info.plist` is the single version source (`CFBundleShortVersionString` / `CFBundleVersion`). The UI, `scripts/make_dmg.sh`, and the release workflow read it from there.
-- `scripts/build.sh` compiles the Swift sources, stages the Node helper and runtime, stages both `.lproj` directories, ad-hoc signs the app with identifier `com.cyy.murmur`, and runs `--self-test`.
-- `scripts/make_dmg.sh` verifies the signature, runs the self-test again, stages `Murmur.app` with an Applications shortcut and a bilingual `Read Me.txt`, and writes `dist/Murmur-<version>-arm64.dmg`.
+- `scripts/build.sh` compiles the Swift sources for both `arm64` and `x86_64` and `lipo`s them into a universal executable. It stages the helper with both architecture's native transcribe.cpp packages (`darwin-arm64-metal`, `darwin-x64-cpu`), combines the host and downloaded matching Node binaries into a universal runtime, stages both `.lproj` directories, ad-hoc signs the app with identifier `com.cyy.murmur`, and runs `--self-test`.
+- `scripts/make_dmg.sh` verifies the signature, runs the self-test again, stages `Murmur.app` with an Applications shortcut and a bilingual `Read Me.txt`, and writes `dist/Murmur-<version>-universal.dmg`.
+- At runtime Node selects the native module matching the current process architecture. Apple silicon therefore uses transcribe.cpp's Metal backend; Intel Macs use the CPU backend (`darwin-x64-cpu`).
 - `.github/workflows/release.yml` runs on `macos-15` for `v*` tags and for manual `workflow_dispatch`. It sets up Node.js 22, frees runner disk space, runs both scripts, reads the version from `Resources/Info.plist`, and creates or updates the GitHub Release with the DMG using the GitHub CLI and the workflow token (`contents: write`). The top `## [version]` section of `CHANGELOG.md` supplies the release notes.
 - Distribution is ad-hoc signed and not notarized. There is no automatic update. macOS may treat each local rebuild as a new app for permission grants.
 - `.github/workflows/release.yml` is the only CI workflow in the repository; there is no separate pull-request workflow.

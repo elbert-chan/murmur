@@ -16,7 +16,6 @@
 "{count} 条匹配" = "Matches: {count}";
 "{minutes} 分 {seconds} 秒" = "{minutes}m {seconds}s";
 "{name} · 已安装" = "{name} · Installed";
-"{name} 已下载完成，下一条听写会使用流式草稿。" = "{name} finished downloading. The next dictation will use the streaming draft.";
 "{name} 已下载完成，听写结束后可以切换。" = "{name} finished downloading. You can switch to it once this dictation ends.";
 "{name} 已下载完成，正在加载。" = "{name} finished downloading. Loading it now.";
 "{name} 已安装，可以继续。" = "{name} is installed. You can continue.";
@@ -37,7 +36,6 @@
 "下载中断：{message}" = "Download interrupted: {message}";
 "下载只进行一次。模型文件会校验后保存在本机，不上传任何内容。" = "The download happens only once. Model files are verified and saved on this Mac; nothing is uploaded.";
 "下载完成，正在校验文件完整性…" = "Download complete. Verifying file integrity…";
-"下载实时草稿模型 {name}" = "Download live draft model {name}";
 "下载并使用" = "Download and use";
 "下载并使用 {name}" = "Download and use {name}";
 "下载超时，请重试（已下载的部分会保留）。" = "The download timed out. Try again — the parts already downloaded will be kept.";
@@ -119,10 +117,6 @@
 "好了，按住 {key} 或按 {shortcut} 来试。" = "All set. Hold {key} or press {shortcut} to try it.";
 "好了，按住 {key} 试试看。" = "All set. Hold {key} and give it a try.";
 "如果原窗口不在前台，文字会留在剪贴板里，按 ⌘V 也可以粘贴。" = "If the original window isn't in front, the text stays on the clipboard; press ⌘V to paste it.";
-"实时草稿" = "Live draft";
-"实时草稿已开启" = "Live draft on";
-"实时草稿引擎" = "Live draft engine";
-"实时草稿模型未安装" = "Live draft model not installed";
 "尚未加载" = "Not loaded yet";
 "左下角，带地球图标" = "Bottom left, with the Globe icon";
 "已允许" = "Allowed";
@@ -197,8 +191,7 @@
 "更擅长长句、口音和复杂术语。需要更多内存，转写稍慢一点。" = "Better with long sentences, accents and technical terms. Uses more memory and transcribes a little slower.";
 "更改" = "Change";
 "最快" = "Fastest";
-"最终校对没有完成，已保留实时转写。" = "The final pass didn't finish, so your live transcript was kept.";
-"最终转写模型" = "Final transcription model";
+"转写模型" = "Transcription models";
 "未下载" = "Not downloaded";
 "未命名麦克风" = "Unnamed Microphone";
 "未选择模型" = "No model selected";
@@ -220,7 +213,7 @@
 "本机" = "On-device";
 "松开 {key} 完成" = "Release {key} to finish";
 "松开后，Murmur 会在这台 Mac 上完成转写，并把文字放进光标所在的位置。" = "When you release, Murmur transcribes on this Mac and puts the text wherever your cursor is.";
-"松开说话键后，把转写结果写进光标所在的位置。原窗口不在前台时，会保留在剪贴板里。" = "After you release the hold key, the transcription is written where your cursor is. If the original window isn't in front, it stays on the clipboard.";
+"说完松开后，本地模型完成转写，再把整段文字写进光标所在的位置。原窗口不在前台时，会保留在剪贴板里。" = "After you release to stop, the local model finishes the transcription and writes the whole text where your cursor is. If the original window isn't in front, it stays on the clipboard.";
 "松开转写" = "Release to transcribe";
 "极速省电" = "Lightning fast";
 "查看日志" = "View logs";
@@ -242,7 +235,6 @@
 "正在下载 {percent}%  ·  {received} / {total}" = "Downloading {percent}%  ·  {received} / {total}";
 "正在下载 {percent}% · {received} / {total}" = "Downloading {percent}% · {received} / {total}";
 "正在下载…" = "Downloading…";
-"正在下载实时草稿模型（约 {size}）；完成后边说边写会使用流式草稿。" = "Downloading the live draft model (about {size}). Live typing will use the streaming draft once it's ready.";
 "正在使用" = "In use";
 "正在使用 {name}。拔掉或断开时会自动改用系统默认麦克风。" = "Using {name}. If it's unplugged or disconnects, Murmur switches back to the system default microphone.";
 "正在使用这个模型。请先切换到其他模型，再删除它。" = "This model is in use. Switch to another model before deleting it.";
@@ -268,7 +260,6 @@
 "没有收到麦克风声音" = "No microphone audio";
 "没有检测到可输入的位置 · 按 ⌘V 粘贴" = "No text field detected · Press ⌘V to paste";
 "没有看到开关？点「去设置」会在系统设置里打开对应页面。" = "Don't see the switch? Click \"Open System Settings\" to jump to the right page in System Settings.";
-"流式" = "Streaming";
 "测试通知" = "Test notification";
 "清空全部听写历史？" = "Clear all dictation history?";
 "清空历史" = "Clear history";
@@ -314,7 +305,6 @@
 "说完了，转写" = "Done, transcribe";
 "说话" = "to talk";
 "说话方式" = "Dictation controls";
-"说话时由流式草稿模型把已确认的词追加进输入框；停止后再用主模型补标点并校正定稿。首次开启会下载约 716 MB 的实时草稿模型。按 Esc 撤回草稿。" = "While you speak, the streaming draft model appends confirmed words to the field; after you stop, your active model adds punctuation and cleans up the final text. Turning this on the first time downloads a live draft model of about 716 MB. Press Esc to undo the draft.";
 "说话时间太短" = "That was too short";
 "说话时间太短，再按住多说一会儿。" = "That was too short. Hold the key a little longer.";
 "请在“系统设置 → 通用 → 登录项”中允许 Murmur。" = "Allow Murmur in System Settings → General → Login Items.";
@@ -324,10 +314,6 @@
 "跟随系统会使用 macOS 的首选语言；更改后界面立即切换，不影响识别语言。" = "Follow System uses your Mac's preferred language. The interface updates immediately and your recognition language stays the same.";
 "载入中" = "Loading";
 "辅助功能" = "Accessibility";
-"边说边写" = "Live typing";
-"边说边写使用的流式模型，默认 Nemotron 3.5 Streaming 0.6B。说话时只追加它确认的词，停止后仍由当前主模型补标点并校正定稿。" = "The streaming model used for live typing, Nemotron 3.5 Streaming 0.6B by default. While you speak, only words it confirms are added; after you stop, your active model still adds punctuation and cleans up the final text.";
-"边说边写时只追加它确认的词；按下停止后，由主模型补标点并校正定稿。" = "While live typing, it only appends the words it has confirmed; when you stop, the main model adds punctuation and finalizes the text.";
-"边说边写的专用流式引擎：只追加已确认的词，标点和最终用词由主模型停下后校正。" = "A streaming engine built for live typing: it only appends confirmed words; your main model sets punctuation and fixes wording when you stop.";
 "还差一步：{items}" = "One step left: {items}";
 "还差授权" = "Permissions needed";
 "还没有下载" = "Not downloaded yet";
@@ -363,3 +349,18 @@
 "麦克风" = "Microphone";
 "麦克风没有启动成功，请再试一次。" = "The microphone didn't start. Please try again.";
 "한국어" = "Korean";
+
+/* Closed-lid microphone fallback (0.2.0) */
+"合盖时没有可用的麦克风" = "No microphone available with the lid closed";
+"内置麦克风已随屏幕合上而停用。请连接带麦克风的耳机，或在「设置 → 麦克风」里选择耳机麦克风。" = "The built-in microphone is disabled when the lid is closed. Connect a headset with a microphone, or choose its microphone in Settings → Microphone.";
+"屏幕合上后内置麦克风不可用，已改用其他麦克风。" = "The built-in microphone is unavailable with the lid closed. Switched to another microphone.";
+
+/* Closed-lid microphone wording in Settings (0.2.0) */
+"正在使用 {name}。屏幕合上时它会自动停用，改用系统默认麦克风。" = "Using {name}. It turns off when the lid is closed; Murmur will use the system default microphone instead.";
+
+/* Bluetooth warm-up hints (0.2.0) */
+"蓝牙麦克风正在连接，通常需要几秒；请继续按住说话。" = "Connecting to the Bluetooth microphone; this can take a few seconds. Keep holding to speak.";
+"还没有收到蓝牙麦克风声音。请继续按住再试，或在设置 → 麦克风里换一个输入设备。" = "No audio from the Bluetooth microphone yet. Keep holding and try again, or choose another input device in Settings → Microphone.";
+
+/* Live draft removal (0.2.0) */
+"已清理旧版实时草稿模型，释放 {size}。" = "Removed the retired live draft model; freed {size}.";

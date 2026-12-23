@@ -53,6 +53,28 @@ final class ModelStore: ObservableObject {
         return total
     }
 
+    /// The Nemotron live-draft model was removed from the catalog in 0.2.0.
+    /// On upgrade, delete its leftover GGUF and partial download files so the
+    /// retired feature does not leave ~716 MB orphaned in Application Support.
+    /// Returns bytes freed, or nil when there was nothing to clean.
+    @discardableResult
+    func removeRetiredLiveDraftArtifacts() -> Int64? {
+        let base = AppPaths.modelsDirectory
+        let filename = "nemotron-3.5-asr-streaming-0.6b-Q8_0.gguf"
+        var names = [filename, filename + ".assembling"]
+        for index in 0..<8 { names.append(filename + ".part\(index)") }
+        var freed: Int64 = 0
+        var removedAny = false
+        for name in names {
+            let url = base.appendingPathComponent(name)
+            guard fileManager.fileExists(atPath: url.path) else { continue }
+            freed += Self.fileSize(at: url)
+            try? fileManager.removeItem(at: url)
+            removedAny = true
+        }
+        return removedAny ? freed : nil
+    }
+
     // MARK: Download control
 
     func download(model: CatalogModel, preferMirror: Bool) {

@@ -4,7 +4,7 @@ English | [简体中文](zh-CN/DEVELOPMENT.md)
 
 ## Requirements
 
-- macOS 14+ on Apple Silicon (the build targets `arm64-apple-macos14.0`)
+- macOS 14+ on Apple silicon or Intel (the build targets both `arm64-apple-macos14.0` and `x86_64-apple-macos14.0`)
 - Xcode Command Line Tools (`xcrun swiftc`, `codesign`, `hdiutil`, `iconutil`)
 - Node.js 22+ and npm
 - Python 3 + Pillow (only if `Resources/AppIcon.icns` is missing and needs regenerating)
@@ -17,22 +17,39 @@ English | [简体中文](zh-CN/DEVELOPMENT.md)
 
 This script:
 
-1. compiles every `Sources/Murmur/**/*.swift` file with `swiftc -O -whole-module-optimization`;
-2. stages `Resources/Helper` and runs `npm ci --ignore-scripts --omit=dev` for the helper dependencies;
-3. copies the current Node binary into `build/Helper/runtime/node`;
-4. generates the icon only if `Resources/AppIcon.icns` is absent;
-5. assembles `dist/Murmur.app`, copies `en.lproj` and `zh-Hans.lproj`, license texts and the helper, and ad-hoc signs with identifier `com.cyy.murmur`;
-6. runs `dist/Murmur.app/Contents/MacOS/Murmur --self-test`.
+1. compiles `Sources/Murmur/**/*.swift` twice, for `arm64-apple-macos14.0` and `x86_64-apple-macos14.0`, and combines both slices with `lipo` into a universal `Murmur` executable;
+2. stages `Resources/Helper` and runs `npm ci --ignore-scripts --omit=dev` for the host architecture;
+3. installs the other architecture's optional native modules into the same helper tree, downloads the matching official Node runtime from nodejs.org when it is not cached (override with `MURMUR_OTHER_NODE`), and combines both Node binaries into a universal `runtime/node`;
+4. verifies that both app slices, both Node slices, both transcribe.cpp native packages (`darwin-arm64-metal` and `darwin-x64-cpu`) and both koffi architecture packages are present;
+5. generates the icon only if `Resources/AppIcon.icns` is absent;
+6. assembles `dist/Murmur.app`, copies `en.lproj` and `zh-Hans.lproj`, license texts and the helper, and ad-hoc signs with identifier `com.cyy.murmur`;
+7. runs `dist/Murmur.app/Contents/MacOS/Murmur --self-test`.
 
 For the disk image:
 
 ```bash
-./scripts/make_dmg.sh   # writes dist/Murmur-<version>-arm64.dmg
+./scripts/make_dmg.sh   # writes dist/Murmur-<version>-universal.dmg
 ```
 
 `make_dmg.sh` verifies the signature, runs the self-test again, adds an Applications shortcut and a bilingual `Read Me.txt`, then mount-checks the image.
 
 `Package.swift` exists so `swift build` can type-check/compile the Swift sources directly during development. It does not bundle the helper, resources, app icon, or `.lproj` tables; use `scripts/build.sh` for a runnable app.
+
+The universal build needs network access on a first run (for the non-host Node runtime, in addition to `npm ci`), unless `MURMUR_OTHER_NODE` points at a local node binary for the missing architecture. Check a build with:
+
+```bash
+lipo -archs dist/Murmur.app/Contents/MacOS/Murmur     # x86_64 arm64
+lipo -archs dist/Murmur.app/Contents/Resources/Helper/runtime/node
+lipo -archs dist/Murmur.app/Contents/Resources/Helper/node_modules/@transcribe-cpp/darwin-x64-cpu/libggml.dylib
+```
+
+To smoke-test the Intel slice on an Apple silicon Mac with Rosetta installed:
+
+```bash
+arch -x86_64 dist/Murmur.app/Contents/MacOS/Murmur --self-test
+```
+
+Apple silicon runs the helper with Metal; Intel runs it with the CPU backend.
 
 Version is defined once in `Resources/Info.plist` (`CFBundleShortVersionString` / `CFBundleVersion`). `scripts/make_dmg.sh`, the release workflow, and the UI read it from there. Do not hard-code a version in Swift or the build scripts.
 
@@ -58,7 +75,7 @@ Built-in checks:
 dist/Murmur.app/Contents/MacOS/Murmur --self-test
 ```
 
-The self-test covers text normalization, live-draft policies, clipboard restoration delays, model catalog invariants, settings migration, history persistence, RMS, key codes, bundle resources, and the localization layer (language resolution, locale-aware defaults, and string-table lookup). It does not require microphone permission or downloaded models (the bundle-resource checks use the app bundle).
+The self-test covers text cleanup, the Chinese number writing standard (including an 80-case benchmark and adversarial edge cases), model catalog invariants, settings migration, history persistence, RMS, key codes, bundle resources, and the localization layer (language resolution, locale-aware defaults, and string-table lookup). It does not require microphone permission or downloaded models (the bundle-resource checks use the app bundle).
 
 ## Localization
 
@@ -91,7 +108,7 @@ Rules:
 - Do not branch on `Locale.current` at call sites. Use `L10n.language` / `L10n.locale` and the model-catalog helpers below.
 - The language setting takes effect without a restart. Editing a `.strings` file requires a rebuild.
 
-English and Simplified Chinese are the supported pair for 0.1.0. Adding a third language would also mean extending `AppLanguage`, `ResolvedAppLanguage`, and `L10n` (which currently loads only the English table), adding a translated `<locale>.lproj`, declaring it in `CFBundleLocalizations`, staging it in `scripts/build.sh`, and defining its model defaults.
+English and Simplified Chinese are the supported pair for 0.2.0. Adding a third language would also mean extending `AppLanguage`, `ResolvedAppLanguage`, and `L10n` (which currently loads only the English table), adding a translated `<locale>.lproj`, declaring it in `CFBundleLocalizations`, staging it in `scripts/build.sh`, and defining its model defaults.
 
 ### Language-aware defaults and tests
 
@@ -117,7 +134,6 @@ Supported actions include:
 - `dumpState path=/abs/state.json`
 - `transcribeFixture path=... language=... output=...`
 - `insertText text=... output=...`
-- `liveTypeFixture path=... language=... output=...`
 - `selectModel id=...`, `downloadModel id=...`, `reloadModel`, `quit`
 
 Run QA with a separate support directory and defaults suite, and do not point it at your real history or model downloads. Always use absolute paths. QA snapshots and HUD copy use the current interface language; switch languages in Settings and capture the same state in both.
@@ -142,7 +158,7 @@ Never insert test text into an editor containing an unsent user draft. Use TextE
 - `AppState` is the only `@MainActor` coordinator for dictation, model, history, and window state.
 - UI views use `@EnvironmentObject var state: AppState`. Local view state uses `@StateObject` with `ViewState` (this toolchain lacks the SwiftUI macro plugin needed for `@State`).
 - No storyboards or Xcode project; resources are assembled by the scripts.
-- `LiveTextWriter` must run on the main actor. It sends synthetic key events to the system; always check focus first and never send them to untrusted targets.
+- `TextInserter` sends synthetic paste key events to the system; always check focus first and never send them to untrusted targets.
 - All user-visible copy goes through `L(...)`; keep the English translation and the `zh-Hans` identity entry in sync, and use named placeholders. See [Localization](#localization).
 - Interface language and dictation language are separate; do not derive one from the other. Language-aware model choices belong in `ModelCatalog` and `AppSettings.firstLaunch()`, not in views.
 - Comments should explain constraints and non-obvious decisions, not narrate change history. Put release history in `CHANGELOG.md`.
@@ -159,7 +175,7 @@ It:
 1. checks out the repository, sets up Node.js 22, and frees runner disk space;
 2. runs `./scripts/build.sh` and `./scripts/make_dmg.sh` (both run the self-test; `make_dmg.sh` also verifies the signature and mount-checks the image);
 3. reads `CFBundleShortVersionString` from `Resources/Info.plist` and derives `TAG=v<version>`;
-4. uploads `dist/Murmur-<version>-arm64.dmg` with `--clobber` when the release exists, or creates the release with `--latest` when it does not, using the GitHub CLI and the workflow token;
+4. uploads `dist/Murmur-<version>-universal.dmg` with `--clobber` when the release exists, or creates the release with `--latest` when it does not, using the GitHub CLI and the workflow token;
 5. uses the top `## [version]` section of `CHANGELOG.md` as the release notes.
 
 The tag is derived from `Info.plist`, not from the pushed ref, so tag the commit `v<version>` with the same version. A manual run publishes the current version from the selected branch. There is no pull-request CI: run `./scripts/build.sh` locally before pushing. The workflow does not notarize the app; releases are ad-hoc signed.

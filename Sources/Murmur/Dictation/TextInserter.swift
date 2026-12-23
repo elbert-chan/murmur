@@ -75,23 +75,6 @@ enum TextInserter {
         pasteboard.setString(text, forType: .string)
     }
 
-    /// If a large final correction sends hundreds of Backspaces before Cmd+V,
-    /// the target editor can still be draining that key queue when a fixed
-    /// 0.5 s clipboard-restore timer fires. It would then restore the old
-    /// clipboard before Cmd+V is handled, so the paste uses stale contents.
-    /// Keep our suffix on the pasteboard long enough for the burst to drain.
-    static func clipboardRestoreDelay(backspaces: Int, pastedCharacters: Int) -> TimeInterval {
-        min(4.5, 0.6 + Double(backspaces) * 0.012 + Double(pastedCharacters) * 0.003)
-    }
-
-    /// Used by live insertion to decide whether continuing to type at the caret
-    /// is safe. Unknown/ambiguous controls return false so normal paste can
-    /// still work in custom editors.
-    static func focusedElementIsClearlyNonText(pid: pid_t) -> Bool {
-        guard let focused = focusedElement(pid: pid) else { return false }
-        return isClearlyNonTextElement(focused)
-    }
-
     // MARK: - Focus inspection
 
     private static func focusedElement(pid: pid_t) -> AXUIElement? {

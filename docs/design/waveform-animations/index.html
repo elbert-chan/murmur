@@ -1,0 +1,818 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="paper">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Murmur · 聆听声纹 · 五款提案</title>
+<style>
+  :root {
+    --paper: #F2F0E7;
+    --panel: rgba(252, 250, 244, .86);
+    --ink: #13211A;
+    --muted: #66736B;
+    --faint: #8C968E;
+    --line: rgba(19, 33, 26, .14);
+    --line-soft: rgba(19, 33, 26, .08);
+    --sage: #AFC4B4;
+    --sage-deep: #4F7B63;
+    --ember: #EA6F47;
+    --stage-bg: #F6F3E9;
+    --stage-inset: rgba(19, 33, 26, .07);
+    --serif: "Iowan Old Style", "Palatino Linotype", "Songti SC", "STSong", serif;
+    --sans: "Avenir Next", "Helvetica Neue", "PingFang SC", sans-serif;
+    --mono: "SF Mono", "Menlo", "Monaco", monospace;
+  }
+  html[data-theme="ink"] {
+    --stage-bg: #0F1914;
+    --stage-inset: rgba(255, 255, 255, .06);
+  }
+  html[data-theme="slate"] {
+    --stage-bg: #4D595F;
+    --stage-inset: rgba(255, 255, 255, .08);
+  }
+  * { box-sizing: border-box; }
+  html { background: var(--paper); scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    padding-bottom: 118px;
+    background: var(--paper);
+    color: var(--ink);
+    font-family: var(--sans);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+    position: relative;
+  }
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    opacity: .17;
+    mix-blend-mode: multiply;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.82' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.42'/%3E%3C/svg%3E");
+  }
+  main {
+    position: relative;
+    z-index: 1;
+    max-width: 1260px;
+    margin: 0 auto;
+    padding: 0 44px 38px;
+  }
+  .mast {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding-top: 38px;
+    padding-bottom: 18px;
+    border-bottom: 1px solid var(--line-soft);
+    gap: 20px;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    font-family: var(--serif);
+    font-size: 20px;
+    letter-spacing: -.01em;
+  }
+  .brand-bars {
+    display: inline-flex;
+    align-items: center;
+    gap: 2.5px;
+    height: 18px;
+  }
+  .brand-bars i {
+    display: block;
+    width: 2.5px;
+    border-radius: 99px;
+    background: var(--ink);
+  }
+  .brand-bars i:nth-child(1) { height: 6px; opacity: .38; }
+  .brand-bars i:nth-child(2) { height: 14px; opacity: .68; }
+  .brand-bars i:nth-child(3) { height: 18px; }
+  .brand-bars i:nth-child(4) { height: 11px; opacity: .68; background: var(--ember); }
+  .brand-bars i:nth-child(5) { height: 5px; opacity: .38; background: var(--ember); }
+  .stamp {
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: .12em;
+    text-transform: uppercase;
+    color: var(--muted);
+    padding: 7px 11px;
+    border: 1px solid var(--line);
+    border-radius: 99px;
+    white-space: nowrap;
+  }
+  .hero { padding-top: 46px; }
+  .eyebrow {
+    font-family: var(--mono);
+    font-size: 10.5px;
+    letter-spacing: .13em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  h1 {
+    font-family: var(--serif);
+    font-weight: 500;
+    font-size: clamp(46px, 5.7vw, 78px);
+    line-height: 1.06;
+    letter-spacing: -.025em;
+    margin: 26px 0 22px;
+    max-width: 880px;
+  }
+  .lede {
+    max-width: 670px;
+    margin: 0;
+    font-size: 15px;
+    line-height: 1.85;
+    color: var(--muted);
+    letter-spacing: .005em;
+  }
+  .lede em {
+    font-family: var(--mono);
+    font-style: normal;
+    font-size: 12.5px;
+    color: var(--ink);
+    letter-spacing: .02em;
+    white-space: nowrap;
+  }
+  .lede strong { font-weight: 600; color: var(--ink); }
+  .meta-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px 24px;
+    margin-top: 26px;
+    font-family: var(--mono);
+    font-size: 10.5px;
+    letter-spacing: .055em;
+    color: var(--faint);
+  }
+  .meta-row span + span::before {
+    content: "/";
+    margin-right: 24px;
+    color: var(--line);
+  }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px;
+    margin-top: 40px;
+  }
+  .card {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    padding: 22px 24px 18px;
+    border: 1px solid var(--line);
+    border-radius: 22px;
+    background: var(--panel);
+    box-shadow: 0 1px 0 rgba(255, 255, 255, .6) inset;
+    transition: border-color .25s ease, transform .25s ease;
+  }
+  .card:hover { border-color: rgba(19, 33, 26, .27); }
+  .card.chosen { border-color: rgba(79, 123, 99, .48); }
+  .selected-pill {
+    font-family: var(--sans);
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: .04em;
+    color: var(--sage-deep);
+    background: rgba(175, 196, 180, .24);
+    border-radius: 99px;
+    padding: 3px 8px;
+    text-transform: none;
+  }
+  .card-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+  }
+  .card-id {
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+    font-family: var(--mono);
+    font-size: 10.5px;
+    letter-spacing: .11em;
+    color: var(--faint);
+    text-transform: uppercase;
+  }
+  .card-id .idx { color: var(--ink); letter-spacing: .06em; }
+  .card-id .fam { color: var(--faint); }
+  .replay {
+    appearance: none;
+    border: 1px solid var(--line);
+    background: transparent;
+    color: var(--muted);
+    border-radius: 99px;
+    padding: 5px 11px 6px;
+    font-family: var(--sans);
+    font-size: 11px;
+    line-height: 1;
+    letter-spacing: .03em;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    transition: background .2s, color .2s, border-color .2s;
+  }
+  .replay .arrow { font-size: 13px; line-height: .8; transform: translateY(-.5px); }
+  .replay:hover { background: rgba(19, 33, 26, .055); color: var(--ink); border-color: rgba(19, 33, 26, .25); }
+  .replay:focus-visible, .controls button:focus-visible {
+    outline: 2px solid var(--ember);
+    outline-offset: 2px;
+  }
+  .card h2 {
+    font-family: var(--serif);
+    font-size: 25px;
+    font-weight: 500;
+    line-height: 1.2;
+    margin: 15px 0 0;
+    letter-spacing: .015em;
+    display: flex;
+    align-items: baseline;
+    gap: 11px;
+  }
+  .card h2 .en {
+    font-family: var(--serif);
+    font-style: italic;
+    font-size: 14px;
+    font-weight: 400;
+    letter-spacing: .025em;
+    color: var(--muted);
+  }
+  .desc {
+    margin: 7px 0 15px;
+    min-height: 45px;
+    font-size: 12.5px;
+    line-height: 1.8;
+    color: var(--muted);
+    letter-spacing: .01em;
+  }
+  .stage {
+    height: 100px;
+    border-radius: 14px;
+    background: var(--stage-bg);
+    box-shadow: inset 0 0 0 1px var(--stage-inset);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0 18px;
+    overflow: hidden;
+    cursor: pointer;
+    transition: background .4s ease;
+    position: relative;
+  }
+  .stage canvas {
+    display: block;
+    width: 520px;
+    max-width: 100%;
+    height: auto;
+    aspect-ratio: 520 / 60;
+  }
+  .stage-meta {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    margin-top: 9px;
+    font-family: var(--mono);
+    font-size: 9.5px;
+    letter-spacing: .045em;
+    color: var(--faint);
+  }
+  .stage-meta .hint { opacity: .72; }
+  .footnote {
+    margin-top: 28px;
+    padding-top: 16px;
+    border-top: 1px solid var(--line-soft);
+    font-family: var(--mono);
+    font-size: 10px;
+    line-height: 1.8;
+    letter-spacing: .045em;
+    color: var(--faint);
+    max-width: 840px;
+  }
+  .controls {
+    position: fixed;
+    left: 50%;
+    bottom: 20px;
+    transform: translateX(-50%);
+    z-index: 20;
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    max-width: calc(100vw - 24px);
+    padding: 6px 8px;
+    border-radius: 99px;
+    border: 1px solid rgba(255, 255, 255, .11);
+    background: rgba(16, 29, 22, .94);
+    color: #F4F2E8;
+    box-shadow: 0 18px 44px rgba(10, 22, 15, .25), 0 2px 8px rgba(10, 22, 15, .16);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .controls::-webkit-scrollbar { display: none; }
+  .controls .label {
+    font-family: var(--mono);
+    font-size: 9px;
+    letter-spacing: .12em;
+    text-transform: uppercase;
+    color: rgba(244, 242, 232, .43);
+    padding: 0 7px 0 10px;
+    white-space: nowrap;
+  }
+  .controls .tag {
+    font-family: var(--mono);
+    font-size: 9px;
+    letter-spacing: .12em;
+    color: rgba(244, 242, 232, .33);
+    padding: 0 8px 0 4px;
+    white-space: nowrap;
+  }
+  .controls button {
+    appearance: none;
+    border: 0;
+    background: transparent;
+    color: rgba(244, 242, 232, .72);
+    padding: 7px 11px;
+    border-radius: 99px;
+    font-family: var(--sans);
+    font-size: 12px;
+    line-height: 1;
+    letter-spacing: .02em;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background .2s, color .2s;
+  }
+  .controls button:hover { background: rgba(255, 255, 255, .08); color: #fff; }
+  .controls button[aria-pressed="true"] {
+    background: rgba(175, 196, 180, .20);
+    color: #F2F6EF;
+  }
+  .controls .sep {
+    flex: none;
+    width: 1px;
+    height: 17px;
+    background: rgba(255, 255, 255, .13);
+    margin: 0 7px;
+  }
+  .controls #replayAll { color: #F0F4ED; padding-left: 12px; padding-right: 12px; }
+  html.is-frozen .controls { display: none; }
+  html.is-frozen body { padding-bottom: 30px; }
+  @media (max-width: 980px) {
+    main { padding: 0 24px 32px; }
+    .grid { grid-template-columns: 1fr; }
+    .stamp { display: none; }
+    .meta-row span + span::before { margin-right: 12px; }
+    .meta-row { gap: 8px 12px; }
+  }
+  @media (max-width: 560px) {
+    main { padding-left: 16px; padding-right: 16px; }
+    .hero { padding-top: 30px; }
+    h1 { font-size: 42px; margin-top: 20px; }
+    .card { padding: 18px 16px 14px; border-radius: 18px; }
+    .card h2 { font-size: 23px; }
+    .desc { min-height: 0; }
+    .stage { height: 82px; padding: 0 8px; }
+    .controls { justify-content: flex-start; }
+  }
+
+  /* waveform-samples additions */
+  .card.wide { grid-column: 1 / -1; }
+  .card.wide .stage { height: 100px; }
+  .legend { display: inline-flex; align-items: center; gap: 7px; font-size: 11px; color: var(--faint); }
+  .legend i { width: 16px; height: 2.5px; border-radius: 99px; display: inline-block; }
+  .legend .sage { background: var(--sage); }
+  .legend .ember { background: var(--ember); }
+  .card .why { margin: 9px 0 0; font-size: 11px; line-height: 1.75; color: var(--faint); font-family: var(--mono); letter-spacing: .01em; }
+  .card.wide .desc { min-height: 0; }
+  @media (max-width: 980px) { .card.wide { grid-column: auto; } }
+</style>
+</head>
+<body>
+<main>
+  <div class="mast">
+    <div class="brand" aria-label="Murmur">
+      <span class="brand-bars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+      <span>Murmur</span>
+    </div>
+    <div class="stamp">Prototype · 聆听声纹 · 01 已选用</div>
+  </div>
+
+  <header class="hero">
+    <div class="eyebrow">HUD / 聆听声纹 / 五款提案 / 2026.12</div>
+    <h1>说话的时候，<br>声纹怎么亮。</h1>
+    <p class="lede">现在这版的声音，只在最右边留了六根固定橙色，左边一片灰绿——颜色没有跟着音量走。下面五款都把<strong>颜色、亮度与起伏交还给声音</strong>：安静时退回去，响起来才变暖；01 燃点改成 灰绿 → 暖橙 → 鲜橙。同一段模拟说话循环，点任意预览重播。</p>
+    <div class="meta-row">
+      <span>260 × 30 pt 声纹丝</span>
+      <span>无文字、无底、无计时</span>
+      <span>2× 放大预览</span>
+      <span>自动模拟说话与停顿</span>
+    </div>
+  </header>
+
+  <section class="grid" id="grid" aria-label="五款聆听声纹提案"></section>
+
+  <p class="footnote">独立设计样张 · 浅色 / 深色 / 中灰三种底只影响预览区。默认循环一段「说话—停顿」；也可切换「一直响亮 / 安静」，看颜色、亮度、起伏是否真的跟着音量变化。五款都保持 260 × 30 pt 的透明声纹丝，没有容器、文字和计时。<strong>01 燃点已被选用，并在 Murmur 0.2.0 中采用 灰绿 → 暖橙 → 鲜橙 的最终色阶；其余四个保留为设计档案。</strong></p>
+</main>
+
+<div class="controls" role="group" aria-label="预览控制">
+  <span class="label">底色</span>
+  <button type="button" data-bg="paper" aria-pressed="true">纸白</button>
+  <button type="button" data-bg="ink" aria-pressed="false">深墨</button>
+  <button type="button" data-bg="slate" aria-pressed="false">中灰</button>
+  <span class="sep" aria-hidden="true"></span>
+  <span class="label">声音</span>
+  <button type="button" data-sound="speech" aria-pressed="true">说话循环</button>
+  <button type="button" data-sound="loud" aria-pressed="false">一直响亮</button>
+  <button type="button" data-sound="quiet" aria-pressed="false">安静</button>
+  <span class="sep" aria-hidden="true"></span>
+  <span class="label">速度</span>
+  <button type="button" data-speed="1" aria-pressed="true">1×</button>
+  <button type="button" data-speed="0.5" aria-pressed="false">0.5×</button>
+  <span class="sep" aria-hidden="true"></span>
+  <button type="button" id="replayAll">↻ 全部重播</button>
+  <span class="sep" aria-hidden="true"></span>
+  <span class="tag">PROTOTYPE</span>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  // Same geometry as the real listening strip: 260 × 30 pt, 28 bars.
+  const W = 260, H = 30, N = 28, BAR = 2.5, GAP = (W - N * BAR) / (N - 1);
+  const TAU = Math.PI * 2;
+  const SAGE = '#AFC4B4';
+  const EMBER = '#EA6F47';
+  // 燃点's volume ramp: grey-green → warm orange → vivid orange.
+  const HEAT_QUIET = '#AFC4B4';
+  const HEAT_MID = '#E2874C';
+  const HEAT_HOT = '#F66B1F';
+  const SAMPLE_INTERVAL = 0.08;
+  const LOOP = 9.8;
+  const PHRASES = [[0.35, 2.85], [3.55, 5.95], [6.45, 8.95]];
+
+  const clamp = (x, lo = 0, hi = 1) => Math.max(lo, Math.min(hi, x));
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const seg = (x, a, b) => clamp((x - a) / (b - a));
+  const smoothstep = (a, b, x) => { const t = seg(x, a, b); return t * t * (3 - 2 * t); };
+  const cx = i => i * (BAR + GAP) + BAR / 2;
+
+  function hexToRgb(hex) {
+    const n = parseInt(hex.slice(1), 16);
+    return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+  }
+  function mixRgb(a, b, t) {
+    const A = hexToRgb(a), B = hexToRgb(b);
+    return [Math.round(lerp(A[0], B[0], t)), Math.round(lerp(A[1], B[1], t)), Math.round(lerp(A[2], B[2], t))];
+  }
+  function mixColor(a, b, t) { const c = mixRgb(a, b, t); return `rgb(${c[0]}, ${c[1]}, ${c[2]})`; }
+  function mixRGBA(a, b, t, alpha) { const c = mixRgb(a, b, t); return `rgba(${c[0]}, ${c[1]}, ${c[2]}, ${alpha})`; }
+
+  // --- Sound simulation -------------------------------------------------------
+  // One shared feed for all five cards. The shape mirrors real speech: phrases
+  // with pauses, syllable peaks and small variations; sampled every 80 ms and
+  // smoothed exactly where the HUD interpolates.
+  function quietLevel(t) {
+    return clamp(0.045 + 0.015 * (0.5 + 0.5 * Math.sin(t * 1.7)));
+  }
+  function loudLevel(t) {
+    const x = ((t % LOOP) + LOOP) % LOOP;
+    const syllable = 0.5 + 0.5 * Math.sin(x * TAU * 3.05 + 0.55 * Math.sin(x * 2.1));
+    const word = 0.55 + 0.45 * Math.sin(x * TAU * 0.62 + 1.1);
+    return clamp(0.67 + 0.26 * (0.35 + 0.65 * syllable) * (0.65 + 0.35 * word) + 0.045 * Math.sin(x * TAU * 4.5), 0.03, 0.98);
+  }
+  function speechLevel(t) {
+    if (t < 0) return quietLevel(t);
+    const x = ((t % LOOP) + LOOP) % LOOP;
+    let env = 0;
+    for (const [a, b] of PHRASES) {
+      const u = seg(x, a, b);
+      if (u > 0 && u < 1) env = Math.max(env, smoothstep(0, 0.06, u) * (1 - smoothstep(0.94, 1, u)));
+    }
+    if (env <= 0) return quietLevel(t);
+    const syllable = 0.5 + 0.5 * Math.sin(x * TAU * 3.05 + 0.55 * Math.sin(x * 2.1));
+    const word = 0.55 + 0.45 * Math.sin(x * TAU * 0.62 + 1.1);
+    const accent = 0.5 + 0.5 * Math.sin(x * TAU * 4.5 + 0.4);
+    const core = 0.12 + 0.76 * (0.25 + 0.75 * syllable) * (0.65 + 0.35 * word) + 0.09 * (accent - 0.5);
+    return clamp(lerp(quietLevel(t), core, env), 0.03, 0.98);
+  }
+
+  let soundMode = 'speech';
+  function levelAtTime(t) {
+    if (soundMode === 'quiet') return quietLevel(t);
+    if (soundMode === 'loud') return loudLevel(t);
+    return speechLevel(t);
+  }
+  function sampledLevel(t) {
+    if (t <= 0) return levelAtTime(0);
+    const i = Math.floor(t / SAMPLE_INTERVAL);
+    const u = t / SAMPLE_INTERVAL - i;
+    const a = levelAtTime(i * SAMPLE_INTERVAL);
+    const b = levelAtTime((i + 1) * SAMPLE_INTERVAL);
+    return lerp(a, b, u * u * (3 - 2 * u));
+  }
+
+  // --- Canvas helpers ---------------------------------------------------------
+  function roundRect(ctx, x, y, w, h, r) {
+    r = Math.min(r, w / 2, h / 2);
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.lineTo(x + w - r, y);
+    ctx.arcTo(x + w, y, x + w, y + r, r);
+    ctx.lineTo(x + w, y + h - r);
+    ctx.arcTo(x + w, y + h, x + w - r, y + h, r);
+    ctx.lineTo(x + r, y + h);
+    ctx.arcTo(x, y + h, x, y + h - r, r);
+    ctx.lineTo(x, y + r);
+    ctx.arcTo(x, y, x + r, y, r);
+    ctx.closePath();
+  }
+  function setShadow(ctx, alpha = 0.36, blur = 3) {
+    ctx.shadowColor = `rgba(0, 0, 0, ${alpha})`;
+    ctx.shadowBlur = blur;
+    ctx.shadowOffsetX = 0;
+    ctx.shadowOffsetY = 1.2;
+  }
+  function drawBar(ctx, centerX, centerY, w, h, color, alpha) {
+    if (alpha <= 0.004 || h <= 0.12 || w <= 0.08) return;
+    const r = Math.min(w / 2, h / 2);
+    ctx.globalAlpha = clamp(alpha);
+    ctx.fillStyle = color;
+    roundRect(ctx, centerX - w / 2, centerY - h / 2, w, h, r);
+    ctx.fill();
+    ctx.globalAlpha = 1;
+  }
+  function traceSmooth(ctx, pts) {
+    ctx.moveTo(pts[0].x, pts[0].y);
+    for (let i = 1; i < pts.length - 1; i++) {
+      const mx = (pts[i].x + pts[i + 1].x) / 2;
+      const my = (pts[i].y + pts[i + 1].y) / 2;
+      ctx.quadraticCurveTo(pts[i].x, pts[i].y, mx, my);
+    }
+    const last = pts[pts.length - 1];
+    ctx.lineTo(last.x, last.y);
+  }
+
+  // Shared height curve: quiet bars stay short, loud syllables rise clearly.
+  function heightFor(level) { return 3.5 + Math.pow(clamp(level), 0.90) * (H - 5); }
+  function heatRgb(level) {
+    const n = clamp(level);
+    const a = smoothstep(0.12, 0.48, n);
+    const b = smoothstep(0.56, 0.90, n);
+    const quiet = hexToRgb(HEAT_QUIET), mid = hexToRgb(HEAT_MID), hot = hexToRgb(HEAT_HOT);
+    const warm = [lerp(quiet[0], mid[0], a), lerp(quiet[1], mid[1], a), lerp(quiet[2], mid[2], a)];
+    return [lerp(warm[0], hot[0], b), lerp(warm[1], hot[1], b), lerp(warm[2], hot[2], b)];
+  }
+
+  // --- 01 燃点 / Heat ---------------------------------------------------------
+  // Rolling history; each bar's colour and brightness follow its own amplitude.
+  function drawHeat(ctx, t) {
+    ctx.save();
+    setShadow(ctx, 0.36, 3);
+    for (let i = 0; i < N; i++) {
+      const age = N - 1 - i;
+      const n = clamp(sampledLevel(t - age * SAMPLE_INTERVAL));
+      const rgb = heatRgb(n);
+      const alpha = 0.62 + 0.38 * smoothstep(0.06, 0.78, n);
+      drawBar(ctx, cx(i), H / 2, BAR, heightFor(n), `rgb(${Math.round(rgb[0])}, ${Math.round(rgb[1])}, ${Math.round(rgb[2])})`, alpha);
+    }
+    ctx.restore();
+  }
+
+  // --- 02 回响 / Echo ---------------------------------------------------------
+  // No scroll: the strip blooms from the center outward with the current level.
+  function drawEcho(ctx, t) {
+    ctx.save();
+    setShadow(ctx, 0.36, 3);
+    for (let i = 0; i < N; i++) {
+      const phase = (i + 0.5) / N;
+      const d = Math.abs(i - (N - 1) / 2) / ((N - 1) / 2);
+      const drive = clamp(sampledLevel(t - d * 0.20));
+      const pack = 0.14 + 0.86 * Math.pow(Math.sin(Math.PI * phase), 0.72);
+      const local = clamp(drive * pack);
+      const heat = smoothstep(0.16, 0.60, local);
+      const alpha = 0.40 + 0.60 * smoothstep(0.035, 0.55, local);
+      drawBar(ctx, cx(i), H / 2, BAR, heightFor(local), mixColor(SAGE, EMBER, heat), alpha);
+    }
+    ctx.restore();
+  }
+
+  // --- 03 潮汐 / Tide ---------------------------------------------------------
+  // Newest sound sits in the middle; older samples fan outward symmetrically.
+  function drawTide(ctx, t) {
+    ctx.save();
+    setShadow(ctx, 0.36, 3);
+    for (let i = 0; i < N; i++) {
+      const age = Math.abs(i - (N - 1) / 2);
+      const n = clamp(sampledLevel(t - age * 2 * SAMPLE_INTERVAL));
+      const heat = smoothstep(0.35, 0.90, n);
+      const alpha = 0.48 + 0.52 * smoothstep(0.06, 0.78, n);
+      drawBar(ctx, cx(i), H / 2, BAR, heightFor(n), mixColor(SAGE, EMBER, heat), alpha);
+    }
+    ctx.restore();
+  }
+
+  // --- 04 流丝 / Thread -------------------------------------------------------
+  // A single continuous ribbon instead of separate bars; loud sections warm up.
+  function drawThread(ctx, t) {
+    const top = [], bottom = [], levels = [];
+    for (let i = 0; i < N; i++) {
+      const age = N - 1 - i;
+      const n = clamp(sampledLevel(t - age * SAMPLE_INTERVAL));
+      const h = heightFor(n);
+      top.push({ x: cx(i), y: H / 2 - h / 2 });
+      bottom.push({ x: cx(i), y: H / 2 + h / 2 });
+      levels.push(n);
+    }
+    ctx.save();
+    setShadow(ctx, 0.30, 3);
+
+    const fill = ctx.createLinearGradient(0, 0, W, 0);
+    const line = ctx.createLinearGradient(0, 0, W, 0);
+    for (let i = 0; i < N; i++) {
+      const stop = i / (N - 1);
+      const heat = smoothstep(0.35, 0.90, levels[i]);
+      fill.addColorStop(stop, mixRGBA(SAGE, EMBER, heat, 0.22 + 0.42 * heat));
+      line.addColorStop(stop, mixRGBA(SAGE, EMBER, heat, 0.55 + 0.40 * heat));
+    }
+    ctx.beginPath();
+    traceSmooth(ctx, top);
+    for (let i = bottom.length - 1; i >= 0; i--) ctx.lineTo(bottom[i].x, bottom[i].y);
+    ctx.closePath();
+    ctx.fillStyle = fill;
+    ctx.fill();
+
+    ctx.lineWidth = 1;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = line;
+    ctx.beginPath(); traceSmooth(ctx, top); ctx.stroke();
+    ctx.beginPath(); traceSmooth(ctx, bottom); ctx.stroke();
+    ctx.restore();
+  }
+
+  // --- 05 余温 / Afterglow ----------------------------------------------------
+  // Volume raises bars quickly; warmth decays slowly, so a loud syllable
+  // leaves a tail of ember bars behind it after the sound has moved on.
+  function drawAfterglow(ctx, t) {
+    const energyByAge = new Array(N);
+    let energy = 0;
+    for (let age = N - 1; age >= 0; age--) {
+      const raw = clamp(sampledLevel(t - age * SAMPLE_INTERVAL));
+      energy = raw > energy ? lerp(energy, raw, 0.58) : lerp(energy, raw, 0.055);
+      energyByAge[age] = energy;
+    }
+    ctx.save();
+    setShadow(ctx, 0.36, 3);
+    for (let i = 0; i < N; i++) {
+      const age = N - 1 - i;
+      const e = clamp(energyByAge[age]);
+      const heat = smoothstep(0.28, 0.82, e);
+      const alpha = 0.42 + 0.58 * smoothstep(0.05, 0.65, e);
+      drawBar(ctx, cx(i), H / 2, BAR, heightFor(e), mixColor(SAGE, EMBER, heat), alpha);
+    }
+    ctx.restore();
+  }
+
+  const ANIMS = [
+    { index: '01', family: '振幅 / Amplitude', name: '燃点', en: 'Heat', selected: true,
+      desc: '安静是灰绿，中等音量是暖橙，大声变成鲜橙；音量越大，颜色越暖、越鲜亮。颜色跟着声音在整条声纹里移动，不再固定在右边。',
+      draw: drawHeat },
+    { index: '02', family: '回响 / Echo', name: '回响', en: 'Echo',
+      desc: '声音从正中间向两端涨开，安静时收回中心。没有横向滚动，像一次呼吸——音量一变，整条声纹立刻跟着起伏。',
+      draw: drawEcho },
+    { index: '03', family: '潮汐 / Tide', name: '潮汐', en: 'Tide',
+      desc: '最新的一声留在中心，旧的波形向左右两边退开。声音的强弱变成一圈圈向外走的波，橙色也随波一起散开。',
+      draw: drawTide },
+    { index: '04', family: '流丝 / Thread', name: '流丝', en: 'Thread',
+      desc: '不再是很多根柱子，而是一条连续的细丝：音量把丝撑开，只有响亮的一段才会变暖。安静时它几乎收回一根线。',
+      draw: drawThread },
+    { index: '05', family: '余温 / Afterglow', name: '余温', en: 'Afterglow',
+      desc: '响过之后，橙色会停留片刻、慢慢退去：音量落下时，刚刚说过的声音还留着一点热量，像话说完后的余温。',
+      draw: drawAfterglow, wide: true }
+  ];
+
+  // --- Page wiring ------------------------------------------------------------
+  const params = new URLSearchParams(location.search);
+  const freezeParam = params.get('freeze');
+  const frozen = freezeParam !== null && freezeParam !== '' ? Number(freezeParam) : null;
+  const soundParam = params.get('sound');
+  if (['speech', 'quiet', 'loud'].includes(soundParam)) soundMode = soundParam;
+  const themeParam = params.get('theme');
+  if (['paper', 'ink', 'slate'].includes(themeParam)) document.documentElement.dataset.theme = themeParam;
+
+  const grid = document.getElementById('grid');
+  const cards = [];
+
+  ANIMS.forEach((anim) => {
+    const article = document.createElement('article');
+    article.className = 'card' + (anim.wide ? ' wide' : '') + (anim.selected ? ' chosen' : '');
+    article.innerHTML = `
+      <div class="card-top">
+        <div class="card-id"><span class="idx">${anim.index}</span><span class="fam">${anim.family}</span>${anim.selected ? '<span class="selected-pill">已选用 · 0.2.0</span>' : ''}</div>
+        <button class="replay" type="button" aria-label="重播：${anim.name}"><span class="arrow" aria-hidden="true">↻</span><span>重播</span></button>
+      </div>
+      <h2>${anim.name}<span class="en">${anim.en}</span></h2>
+      <p class="desc">${anim.desc}</p>
+      <div class="stage" title="点击重播：${anim.name}">
+        <canvas role="img" aria-label="${anim.name}（${anim.en}）聆听声纹预览"></canvas>
+      </div>
+      <div class="stage-meta"><span>2× preview · 实际 260 × 30 pt</span><span class="hint">声音：一句一句 / 留白</span></div>
+    `;
+    grid.appendChild(article);
+
+    const canvas = article.querySelector('canvas');
+    const ctx = canvas.getContext('2d');
+    const card = { anim, idx: cards.length, article, canvas, ctx, scale: 1, start: 0, draw: anim.draw };
+    cards.push(card);
+
+    const replay = () => { card.start = simTime; };
+    article.querySelector('.replay').addEventListener('click', replay);
+    article.querySelector('.stage').addEventListener('click', replay);
+  });
+
+  const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+  cards.forEach(card => {
+    const cssW = 520, cssH = 60;
+    card.canvas.width = Math.round(cssW * dpr);
+    card.canvas.height = Math.round(cssH * dpr);
+    card.scale = 2 * dpr;
+  });
+
+  let simTime = 0;
+  let lastNow = performance.now();
+  let speed = 1;
+
+  function renderCard(card, t) {
+    const ctx = card.ctx;
+    ctx.setTransform(card.scale, 0, 0, card.scale, 0, 0);
+    ctx.clearRect(0, 0, W, H);
+    card.draw(ctx, t);
+  }
+
+  function frame(now) {
+    const dt = Math.min(0.05, (now - lastNow) / 1000);
+    lastNow = now;
+    if (frozen === null) simTime += dt * speed;
+    cards.forEach(card => {
+      const localT = frozen !== null ? frozen : Math.max(0, simTime - card.start);
+      renderCard(card, localT);
+    });
+    requestAnimationFrame(frame);
+  }
+
+  // theme buttons
+  const themeButtons = Array.from(document.querySelectorAll('[data-bg]'));
+  function syncThemeButtons() {
+    const theme = document.documentElement.dataset.theme || 'paper';
+    themeButtons.forEach(btn => btn.setAttribute('aria-pressed', String(btn.dataset.bg === theme)));
+  }
+  themeButtons.forEach(btn => btn.addEventListener('click', () => {
+    document.documentElement.dataset.theme = btn.dataset.bg;
+    syncThemeButtons();
+  }));
+  syncThemeButtons();
+
+  // sound-mode buttons
+  const soundButtons = Array.from(document.querySelectorAll('[data-sound]'));
+  function syncSoundButtons() {
+    soundButtons.forEach(btn => btn.setAttribute('aria-pressed', String(btn.dataset.sound === soundMode)));
+  }
+  soundButtons.forEach(btn => btn.addEventListener('click', () => {
+    soundMode = btn.dataset.sound;
+    syncSoundButtons();
+  }));
+  syncSoundButtons();
+
+  // speed buttons
+  const speedButtons = Array.from(document.querySelectorAll('[data-speed]'));
+  function syncSpeedButtons() {
+    speedButtons.forEach(btn => btn.setAttribute('aria-pressed', String(Number(btn.dataset.speed) === speed)));
+  }
+  speedButtons.forEach(btn => btn.addEventListener('click', () => {
+    speed = Number(btn.dataset.speed) || 1;
+    syncSpeedButtons();
+  }));
+  syncSpeedButtons();
+
+  document.getElementById('replayAll').addEventListener('click', () => {
+    simTime = 0;
+    cards.forEach(card => { card.start = 0; });
+  });
+
+  document.addEventListener('visibilitychange', () => { lastNow = performance.now(); });
+  if (frozen !== null) simTime = frozen;
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

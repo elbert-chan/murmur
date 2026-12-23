@@ -123,7 +123,7 @@ final class AudioRecorder: NSObject, AVCaptureAudioDataOutputSampleBufferDelegat
     }
 
     /// Copy of the audio captured so far, safe to read while recording.
-    /// Used by the live-preview transcriber.
+    /// Used by the capture watchdog to tell whether input buffers are arriving.
     func snapshotSamples() -> [Float] {
         lock.lock()
         defer { lock.unlock() }
@@ -162,7 +162,9 @@ final class AudioRecorder: NSObject, AVCaptureAudioDataOutputSampleBufferDelegat
         }
         let rms = sqrt(sumSquares / Double(frameCount))
         let dB = 20 * log10(max(rms, 0.00001))
-        let rawLevel = min(1.0, max(0.0, (dB + 55.0) / 35.0))
+        // Leave headroom above ordinary speech: the old -55…-20 dB mapping
+        // saturated on loud syllables, flattening the listening waveform.
+        let rawLevel = min(1.0, max(0.0, (dB + 55.0) / 43.0))
 
         let now = CFAbsoluteTimeGetCurrent()
         var shouldEmitLevel = false
@@ -175,7 +177,7 @@ final class AudioRecorder: NSObject, AVCaptureAudioDataOutputSampleBufferDelegat
         lastLevelComputeAt = now
         // Fast attack, gentler release so the strip breathes instead of
         // jumping between RMS buckets.
-        let tau = rawLevel > smoothedLevel ? 0.055 : 0.16
+        let tau = rawLevel > smoothedLevel ? 0.045 : 0.13
         smoothedLevel += (rawLevel - smoothedLevel) * (1 - exp(-dt / tau))
         emittedLevel = smoothedLevel
         if !reachedLimit {

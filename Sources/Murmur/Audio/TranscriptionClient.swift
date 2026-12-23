@@ -12,13 +12,8 @@ struct HelperMessage: Decodable {
     let device: String?
     let elapsedMs: Double?
     let modelPath: String?
-    let committed: String?
-    let tentative: String?
-    let full: String?
-
     var isSuccess: Bool {
-        ok ?? (type == "result" || type == "loaded" || type == "pong" ||
-               type == "streamStarted" || type == "streamUpdate" || type == "streamFinal" || type == "streamCancelled")
+        ok ?? (type == "result" || type == "loaded" || type == "pong")
     }
 }
 
@@ -159,47 +154,6 @@ final class TranscriptionClient {
     /// async call resumes with an aborted error which callers can ignore.
     func cancelTranscription() {
         try? stdinHandle?.write(contentsOf: Data("{\"cmd\":\"cancel\"}\n".utf8))
-    }
-
-    // MARK: Live draft stream
-
-    func startDraftStream(modelPath: String, language: String) async throws -> HelperMessage {
-        try ensureStarted()
-        let message = try await request(
-            payload: ["cmd": "streamStart", "modelPath": modelPath, "language": language],
-            timeout: 180
-        )
-        guard message.isSuccess else {
-            throw MurmurError.helperFailed(Self.friendlyError(message.error))
-        }
-        return message
-    }
-
-    func feedDraftStream(samples: [Float]) async throws -> HelperMessage {
-        try ensureStarted()
-        let pcmData = samples.withUnsafeBufferPointer { Data(buffer: $0) }
-        let message = try await request(
-            payload: ["cmd": "streamAudio", "pcm": pcmData.base64EncodedString()],
-            timeout: 30
-        )
-        guard message.isSuccess else {
-            throw MurmurError.helperFailed(Self.friendlyError(message.error))
-        }
-        return message
-    }
-
-    func finishDraftStream() async throws -> HelperMessage {
-        try ensureStarted()
-        let message = try await request(payload: ["cmd": "streamFinish"], timeout: 30)
-        guard message.isSuccess else {
-            throw MurmurError.helperFailed(Self.friendlyError(message.error))
-        }
-        return message
-    }
-
-    /// Queued cancel for a draft stream. Does not abort the final Qwen request.
-    func cancelDraftStream() {
-        try? stdinHandle?.write(contentsOf: Data("{\"cmd\":\"streamCancel\"}\n".utf8))
     }
 
     // MARK: Request plumbing

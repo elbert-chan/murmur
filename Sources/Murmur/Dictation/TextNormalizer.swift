@@ -7,7 +7,6 @@ enum TextNormalizer {
     private static let trailingSpaceBeforePunctuation = try! NSRegularExpression(pattern: "[ \\t]+([，。！？；：、,.!?;:])")
     private static let spacesBetweenCJK = try! NSRegularExpression(pattern: "(?<=[\\p{Han}])\\s+(?=[\\p{Han}])")
     private static let spacesAroundCJKPunctuation = try! NSRegularExpression(pattern: "\\s*([，。！？；：、])\\s*")
-    private static let liveDraftPunctuation = CharacterSet(charactersIn: "，。！？；：、,.!?;:…—–-“”‘’\"'（）()【】[]《》<>「」『』")
 
     static func clean(_ raw: String) -> String {
         var text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -37,26 +36,13 @@ enum TextNormalizer {
         return text
     }
 
-    /// While the user is still speaking, the offline model can change
-    /// punctuation on every re-decode. Live input therefore commits only the
-    /// words, without sentence punctuation; the final pass restores full
-    /// punctuation once.
-    static func liveCanonical(_ raw: String) -> String {
+    /// Authoritative transcript cleanup for the finished utterance. Spoken
+    /// numerals become Arabic digits once, after the model finishes the
+    /// complete clip; nothing is shown or inserted before this pass.
+    static func cleanFinal(_ raw: String) -> String {
         let cleaned = clean(raw)
         guard !cleaned.isEmpty else { return "" }
-        var text = String(cleaned.unicodeScalars.filter { !liveDraftPunctuation.contains($0) && $0 != "\u{3000}" })
-        text = text.replacingOccurrences(of: "[ \\t]+", with: " ", options: .regularExpression)
-        return text.trimmingCharacters(in: .whitespacesAndNewlines)
-    }
-
-    static func commonPrefix(_ a: String, _ b: String) -> String {
-        let first = Array(a)
-        let second = Array(b)
-        var index = 0
-        while index < first.count, index < second.count, first[index] == second[index] {
-            index += 1
-        }
-        return String(first[..<index])
+        return NumberNormalizer.normalize(cleaned)
     }
 
     private static func nsRange(_ string: String) -> NSRange {

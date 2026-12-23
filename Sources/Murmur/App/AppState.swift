@@ -71,18 +71,9 @@ final class AppState: ObservableObject {
     private var hasStarted = false
     private var activeRecording: ActiveRecording?
     private var pendingTranscription: PendingTranscription?
-    private let liveText = LiveTextWriter()
-    private var livePolicy = LiveCanonicalPolicy()
-    private var liveTranscriptionTask: Task<Void, Never>?
-    private var liveTranscriptionToken: UUID?
+    private var didExplainClosedLidMicrophone = false
+    private var recordingUsesBluetoothMicrophone = false
     private var captureWatchdogTask: Task<Void, Never>?
-    private var streamLiveTask: Task<Void, Never>?
-    private var streamLiveToken: UUID?
-    private var streamFedSamples = 0
-    private var streamIsActive = false
-    private var streamCommitted = ""
-    private var streamPreviousFull = ""
-    private var streamFinalDraft = ""
     private var didExplainBluetoothPreference = false
     private var lastExternalPID: pid_t?
     private var elapsedTimer: Timer?
@@ -157,8 +148,8 @@ final class AppState: ObservableObject {
         if settings.preloadModel, activeModelInstalled {
             Task { await loadActiveModelIfNeeded() }
         }
-        if settings.hasCompletedOnboarding {
-            prepareLiveDraftModelIfNeeded()
+        if let freed = models.removeRetiredLiveDraftArtifacts() {
+            showToast(L("已清理旧版实时草稿模型，释放 {size}。", ["size": ModelCatalog.formatBytes(freed)]), style: .info)
         }
 
         if !settings.hasCompletedOnboarding {
@@ -183,10 +174,6 @@ final class AppState: ObservableObject {
         toastHideWorkItem?.cancel()
         captureWatchdogTask?.cancel()
         captureWatchdogTask = nil
-        liveTranscriptionTask?.cancel()
-        liveTranscriptionTask = nil
-        streamLiveTask?.cancel()
-        streamLiveTask = nil
         recorder.cancel()
         transcriber.stop()
         hotkeys.stop()
@@ -228,16 +215,13 @@ final class AppState: ObservableObject {
             if activity == .idle {
                 Task { await loadActiveModelIfNeeded() }
             } else {
-                // Never swap a model out from under a live dictation. The new
+                // Never swap a model out from under an active dictation. The new
                 // selection is loaded once the current take has finished.
                 showToast(L("正在听写，结束后再切换模型。"), style: .info)
             }
         }
         if settings.preloadModel && !old.preloadModel && activeModelInstalled && !isEngineBusyLoading {
             Task { await loadActiveModelIfNeeded() }
-        }
-        if (settings.liveTyping && !old.liveTyping) || (settings.autoPaste && !old.autoPaste) {
-            prepareLiveDraftModelIfNeeded()
         }
         if settings.holdKey != old.holdKey && activity == .recording {
             cancelDictation()
@@ -337,10 +321,6 @@ final class AppState: ObservableObject {
 
     private func handleModelInstalled(_ id: String) {
         guard let model = ModelCatalog.model(for: id) else { return }
-        if model.isLiveDraftOnly {
-            showToast(L("{name} 已下载完成，下一条听写会使用流式草稿。", ["name": model.name]), style: .success)
-            return
-        }
         guard activity == .idle else {
             showToast(L("{name} 已下载完成，听写结束后可以切换。", ["name": model.name]), style: .success)
             return
@@ -351,20 +331,6 @@ final class AppState: ObservableObject {
             Task { await loadActiveModelIfNeeded(force: true) }
         }
         showToast(L("{name} 已下载完成，正在加载。", ["name": model.name]), style: .success)
-    }
-
-    /// Brings in the small streaming draft model when the user has live typing
-    /// on but the model is not present yet. Failure is retried from the models
-    /// page, not silently in a loop.
-    private func prepareLiveDraftModelIfNeeded() {
-        guard settings.liveTyping, settings.autoPaste,
-              let draft = ModelCatalog.liveDraftModel,
-              !models.isInstalled(draft.id) else { return }
-        let state = models.state(for: draft.id)
-        if state.isDownloading { return }
-        if case .error = state { return }
-        models.download(model: draft, preferMirror: settings.preferMirror)
-        showToast(L("正在下载实时草稿模型（约 {size}）；完成后边说边写会使用流式草稿。", ["size": draft.sizeText]), style: .info)
     }
 
     func reloadActiveModel() {
@@ -494,22 +460,24 @@ final class AppState: ObservableObject {
         }
 
         refreshMicrophones()
-        let configuredUID = settings.microphoneUID.flatMap { uid in
-            microphoneDevices.contains(where: { $0.uid == uid }) ? uid : nil
+        let micPlan = AudioDevices.planMicrophone(
+            savedUID: settings.microphoneUID,
+            devices: microphoneDevices,
+            builtInDisplayOnline: AudioDevices.hasOnlineBuiltInDisplay()
+        )
+        guard micPlan.hasUsableMic else {
+            showHUDResult(
+                HUDResult(style: .failure,
+                          title: L("合盖时没有可用的麦克风"),
+                          detail: L("内置麦克风已随屏幕合上而停用。请连接带麦克风的耳机，或在「设置 → 麦克风」里选择耳机麦克风。")),
+                dismissAfter: 3.8
+            )
+            return false
         }
-        // The system default on this Mac is a Bluetooth headset whose input
-        // sometimes starts without delivering buffers. When the user has not
-        // explicitly chosen a device, prefer the built-in microphone. Anything
-        // explicitly saved in Settings is always respected.
-        var requestedUID = configuredUID
-        var preferredBuiltInOverBluetooth = false
-        if requestedUID == nil,
-           let systemDefault = microphoneDevices.first(where: { $0.isDefault }),
-           systemDefault.isBluetooth,
-           let builtIn = microphoneDevices.first(where: { $0.isBuiltIn }) {
-            requestedUID = builtIn.uid
-            preferredBuiltInOverBluetooth = true
-        }
+        let requestedUID = micPlan.uid
+        let preferredBuiltInOverBluetooth = micPlan.preferredBuiltInOverBluetooth
+        let switchedFromUnavailableBuiltIn = micPlan.switchedFromUnavailableBuiltIn
+        recordingUsesBluetoothMicrophone = microphoneDevices.first(where: { $0.uid == requestedUID })?.isBluetooth ?? false
 
         let levelHandler: (Double) -> Void = { [weak self] level in
             self?.appendLevel(level)
@@ -547,21 +515,8 @@ final class AppState: ObservableObject {
             startedAt: Date(),
             manual: manual
         )
-        liveText.beginSession()
-        livePolicy.reset()
         captureWatchdogTask?.cancel()
         captureWatchdogTask = nil
-        liveTranscriptionTask?.cancel()
-        liveTranscriptionTask = nil
-        liveTranscriptionToken = nil
-        streamLiveTask?.cancel()
-        streamLiveTask = nil
-        streamLiveToken = nil
-        streamFedSamples = 0
-        streamIsActive = false
-        streamCommitted = ""
-        streamPreviousFull = ""
-        streamFinalDraft = ""
 
         activity = .recording
         levels = Array(repeating: 0, count: 28)
@@ -581,6 +536,10 @@ final class AppState: ObservableObject {
         if settings.soundFeedback { NSSound(named: "Pop")?.play() }
         NSHapticFeedbackManager.defaultPerformer.perform(.generic, performanceTime: .now)
 
+        if switchedFromUnavailableBuiltIn && !didExplainClosedLidMicrophone {
+            didExplainClosedLidMicrophone = true
+            showToast(L("屏幕合上后内置麦克风不可用，已改用其他麦克风。"), style: .info)
+        }
         if usedFallbackMic {
             showToast(L("选中的麦克风不可用，已改用系统默认麦克风。"), style: .info)
         }
@@ -593,197 +552,11 @@ final class AppState: ObservableObject {
             Task { await loadActiveModelIfNeeded() }
         }
 
-        // Live dictation. Preferred path: a real streaming draft model appends
-        // committed words to the input; at release Qwen3 does the authoritative
-        // full-clip pass and adds punctuation. If the small streaming model is
-        // not installed yet, fall back to the Qwen3 pseudo-stream.
-        if settings.autoPaste && settings.liveTyping {
-            if let draft = ModelCatalog.liveDraftModel, models.isInstalled(draft.id) {
-                let draftPath = models.localURL(for: draft).path
-                let language = settings.languageCode
-                streamLiveToken = recordingToken
-                streamLiveTask = Task {
-                    await self.runStreamingDraft(token: recordingToken, modelPath: draftPath, language: language)
-                }
-            } else {
-                liveTranscriptionToken = recordingToken
-                liveTranscriptionTask = Task { await self.runLiveTranscription(token: recordingToken) }
-            }
-        }
+        // Transcription now starts only after recording ends: the active final
+        // model processes the complete clip and the text is inserted once.
         return true
     }
 
-    // MARK: Real streaming draft (Nemotron 3.5 Streaming via transcribe-cpp)
-
-    private func runStreamingDraft(token: UUID, modelPath: String, language: String) async {
-        do {
-            _ = try await transcriber.startDraftStream(modelPath: modelPath, language: language)
-            streamIsActive = true
-        } catch {
-            // The draft model failed to load. Keep the take usable by falling
-            // back to Qwen3 pseudo-live if the user is still speaking.
-            NSLog("Murmur: streaming draft failed to start: \(error.localizedDescription)")
-            streamLiveToken = nil
-            if activeRecording?.token == token, activity == .recording {
-                liveTranscriptionToken = token
-                liveTranscriptionTask = Task { await self.runLiveTranscription(token: token) }
-            }
-            return
-        }
-
-        while !Task.isCancelled {
-            try? await Task.sleep(nanoseconds: 180_000_000)
-            if Task.isCancelled { break }
-            guard let active = activeRecording, active.token == token, activity == .recording else { break }
-            do {
-                try await feedPendingStreamSamples(token: token, targetPID: active.targetPID, whileRecordingOnly: true)
-            } catch {
-                NSLog("Murmur: streaming draft feed stopped: \(error.localizedDescription)")
-                break
-            }
-        }
-    }
-
-    /// Feed newly captured 16 kHz PCM to the draft stream in 0.2 s slices.
-    /// `streamFedSamples` tracks exactly what was sent.
-    private func feedPendingStreamSamples(token: UUID, targetPID: pid_t?, whileRecordingOnly: Bool) async throws {
-        let all = recorder.snapshotSamples()
-        var position = streamFedSamples
-        while position < all.count {
-            if whileRecordingOnly {
-                guard activeRecording?.token == token, activity == .recording else { break }
-            }
-            let end = min(position + 3_200, all.count) // 200 ms
-            let piece = Array(all[position..<end])
-            let message = try await transcriber.feedDraftStream(samples: piece)
-            position = end
-            streamFedSamples = position
-            if message.committed != nil || message.full != nil {
-                applyStreamingUpdate(full: message.full, committed: message.committed, targetPID: targetPID)
-            }
-        }
-    }
-
-    /// transcribe.cpp's `committed` prefix can stop advancing on a long
-    /// utterance even while `full` keeps growing. In that case append only
-    /// characters that also appeared in the previous full hypothesis. This
-    /// keeps the input moving without ever erasing or rewriting what is shown.
-    private func applyStreamingUpdate(full rawFull: String?, committed rawCommitted: String?, targetPID: pid_t?) {
-        let full = TextNormalizer.clean(rawFull ?? "")
-        let committed = TextNormalizer.clean(rawCommitted ?? "")
-        let stableFull = TextNormalizer.commonPrefix(streamPreviousFull, full)
-        if !full.isEmpty { streamPreviousFull = full }
-
-        let current = liveText.insertedText
-        var candidate = current
-        if !committed.isEmpty, committed.hasPrefix(candidate), committed.count > candidate.count {
-            candidate = committed
-        }
-        if !stableFull.isEmpty, stableFull.hasPrefix(candidate), stableFull.count > candidate.count {
-            candidate = stableFull
-        }
-        guard candidate != current, candidate.count >= streamCommitted.count, candidate.hasPrefix(streamCommitted) else { return }
-        streamCommitted = candidate
-        if !liveText.replace(with: candidate, targetPID: targetPID) {
-            NSLog("Murmur: live draft could not write (focus changed?)")
-        }
-    }
-
-    /// Feed the tail that was captured before the stop, finalize the draft
-    /// stream, and return the streaming model's final text as a fallback in
-    /// case the Qwen3 final pass fails.
-    private func finishStreamingDraft(token: UUID, targetPID: pid_t?) async -> String {
-        guard streamIsActive, streamLiveToken == token else {
-            streamIsActive = false
-            return ""
-        }
-        do {
-            try await feedPendingStreamSamples(token: token, targetPID: targetPID, whileRecordingOnly: false)
-            let message = try await transcriber.finishDraftStream()
-            let finalText = TextNormalizer.clean(message.text ?? "")
-            streamIsActive = false
-            streamLiveToken = nil
-            streamFedSamples = 0
-            streamCommitted = ""
-        streamPreviousFull = ""
-            return finalText
-        } catch {
-            streamIsActive = false
-            streamLiveToken = nil
-            streamFedSamples = 0
-            streamCommitted = ""
-        streamPreviousFull = ""
-            return ""
-        }
-    }
-
-    /// Every ~1 second, turn the growing audio buffer into text and update the
-    /// focused input in place. Uses the same offline model as the final pass,
-    /// so no streaming model download is needed.
-    private func runLiveTranscription(token: UUID) async {
-        var firstPass = true
-        while !Task.isCancelled {
-            let delay: UInt64 = firstPass ? 800_000_000 : 300_000_000
-            firstPass = false
-            try? await Task.sleep(nanoseconds: delay)
-            if Task.isCancelled { return }
-            guard let active = activeRecording, active.token == token, activity == .recording else { return }
-            guard let model = activeModel else { return }
-
-            if !engineState.isReady(for: model.id) || !transcriber.isRunning {
-                await loadActiveModelIfNeeded()
-                guard let stillActive = activeRecording, stillActive.token == token, activity == .recording else { return }
-                guard engineState.isReady(for: model.id) else { return }
-            }
-
-            let samples = recorder.snapshotSamples()
-            guard samples.count >= 9_600 else { continue } // at least 0.6 s of audio
-            guard !liveText.abandoned, liveText.canContinue(targetPID: active.targetPID) else {
-                liveText.markAbandoned()
-                return
-            }
-
-            let language = settings.languageCode
-            do {
-                let message = try await transcriber.transcribe(samples: samples, language: language)
-                guard let current = activeRecording, current.token == token, activity == .recording else { return }
-                let text = TextNormalizer.clean(message.text ?? "")
-                guard !text.isEmpty else { continue }
-                // Commit only text that survived two consecutive hypotheses,
-                // with punctuation stripped. The field grows monotonically
-                // while speaking; the final pass adds punctuation and wording
-                // corrections once, at key-up (or second shortcut press).
-                if let stable = livePolicy.proposal(currentCommitted: liveText.insertedText, rawHypothesis: text),
-                   !stable.isEmpty {
-                    if !liveText.replace(with: stable, targetPID: current.targetPID) { return }
-                }
-            } catch {
-                if let murmur = error as? MurmurError, case .cancelled = murmur { return }
-                // A transient live-pass failure is not fatal. The full pass at
-                // key-up will try again and remains authoritative.
-                try? await Task.sleep(nanoseconds: 400_000_000)
-            }
-        }
-    }
-
-    /// Stops the live pipeline and removes any live text we wrote.
-    private func abortLiveSession(targetPID: pid_t?) {
-        streamLiveTask?.cancel()
-        streamLiveTask = nil
-        streamLiveToken = nil
-        streamIsActive = false
-        streamFedSamples = 0
-        streamCommitted = ""
-        streamPreviousFull = ""
-        streamFinalDraft = ""
-        liveTranscriptionTask?.cancel()
-        liveTranscriptionTask = nil
-        liveTranscriptionToken = nil
-        transcriber.cancelDraftStream()
-        transcriber.cancelTranscription()
-        _ = liveText.removeInsertedText(targetPID: targetPID)
-        liveText.endSession(restoreClipboard: true)
-    }
 
     /// Warn once if the selected input still delivers no audio. Never restart
     /// capture from here: tearing down a capture session inside an audio
@@ -793,6 +566,17 @@ final class AppState: ObservableObject {
         if Task.isCancelled { return }
         guard let active = activeRecording, active.token == token, activity == .recording else { return }
         guard recorder.snapshotSamples().count < 1_600 else { return }
+        if recordingUsesBluetoothMicrophone {
+            // Bluetooth headsets take a few seconds to switch into HFP and
+            // start delivering buffers. Say so instead of reporting failure.
+            showToast(L("蓝牙麦克风正在连接，通常需要几秒；请继续按住说话。"), style: .info)
+            try? await Task.sleep(nanoseconds: 4_800_000_000)
+            if Task.isCancelled { return }
+            guard let active = activeRecording, active.token == token, activity == .recording else { return }
+            guard recorder.snapshotSamples().count < 1_600 else { return }
+            showToast(L("还没有收到蓝牙麦克风声音。请继续按住再试，或在设置 → 麦克风里换一个输入设备。"), style: .info)
+            return
+        }
         showToast(L("还没有收到麦克风声音。如果一直这样，请在设置 → 麦克风里换一个输入设备。"), style: .info)
     }
 
@@ -821,7 +605,6 @@ final class AppState: ObservableObject {
         elapsed = duration
 
         guard !samples.isEmpty else {
-            abortLiveSession(targetPID: active.targetPID)
             activity = .idle
             hotkeys.captureEscape = false
             showHUDResult(
@@ -831,14 +614,12 @@ final class AppState: ObservableObject {
             return
         }
         guard duration >= 0.22 else {
-            abortLiveSession(targetPID: active.targetPID)
             activity = .idle
             hotkeys.captureEscape = false
             showHUDResult(HUDResult(style: .failure, title: L("说话时间太短"), detail: L("按住说话键，说完再松开。")), dismissAfter: 2.8)
             return
         }
         guard AudioRecorder.rms(of: samples) >= 0.0012 else {
-            abortLiveSession(targetPID: active.targetPID)
             activity = .idle
             hotkeys.captureEscape = false
             showHUDResult(HUDResult(style: .failure, title: L("没有听到清楚的声音"), detail: L("检查麦克风是否被静音，或者换一个输入设备。")), dismissAfter: 3.0)
@@ -847,15 +628,6 @@ final class AppState: ObservableObject {
 
         activity = .transcribing
         hudPhase = .transcribing
-        // Stop the in-flight live pass so the full-clip pass can start promptly.
-        // With the streaming draft, keep the helper stream alive until
-        // performTranscription feeds the final tail and finalizes it.
-        if streamLiveToken == active.token {
-            streamLiveTask?.cancel()
-        } else {
-            liveTranscriptionTask?.cancel()
-            transcriber.cancelTranscription()
-        }
         if settings.soundFeedback { NSSound(named: "Tink")?.play() }
         if reachedLimit {
             showToast(L("单次听写最长 3 分钟，已自动结束录音。"), style: .info)
@@ -867,22 +639,7 @@ final class AppState: ObservableObject {
     }
 
     private func performTranscription(samples: [Float], duration: TimeInterval, token: UUID) async {
-        if liveTranscriptionToken == token, let liveTask = liveTranscriptionTask {
-            await liveTask.value
-            if liveTranscriptionToken == token {
-                liveTranscriptionTask = nil
-                liveTranscriptionToken = nil
-            }
-        }
-        if let streamTask = streamLiveTask {
-            await streamTask.value
-            streamLiveTask = nil
-        }
         guard let pending = pendingTranscription, pending.token == token, let model = activeModel else { return }
-        if streamIsActive, streamLiveToken == token {
-            streamFinalDraft = await finishStreamingDraft(token: token, targetPID: pending.targetPID)
-            guard pendingTranscription?.token == token else { return }
-        }
 
         do {
             if !engineState.isReady(for: model.id) || !transcriber.isRunning {
@@ -900,18 +657,8 @@ final class AppState: ObservableObject {
             )
             guard pendingTranscription?.token == token else { return }
 
-            let text = TextNormalizer.clean(message.text ?? "")
+            let text = TextNormalizer.cleanFinal(message.text ?? "")
             guard !text.isEmpty else {
-                if liveText.hasInsertedText {
-                    // The live draft is still useful; keep it and finish normally.
-                    deliverTranscript(text: liveText.insertedText, duration: duration, pending: pending, detectedLanguage: message.language ?? "")
-                    return
-                }
-                if !streamFinalDraft.isEmpty {
-                    deliverTranscript(text: streamFinalDraft, duration: duration, pending: pending, detectedLanguage: message.language ?? "")
-                    return
-                }
-                abortLiveSession(targetPID: pending.targetPID)
                 completeFailure(
                     token: token,
                     title: L("没有听清"),
@@ -925,19 +672,6 @@ final class AppState: ObservableObject {
         } catch {
             guard pendingTranscription?.token == token else { return }
             if let murmur = error as? MurmurError, case .cancelled = murmur { return }
-            if liveText.hasInsertedText {
-                // Never throw away words the user already saw in their field.
-                showToast(L("最终校对没有完成，已保留实时转写。"), style: .info)
-                let fallback = streamFinalDraft.isEmpty ? liveText.insertedText : streamFinalDraft
-                deliverTranscript(text: fallback, duration: duration, pending: pending, detectedLanguage: "")
-                return
-            }
-            if !streamFinalDraft.isEmpty {
-                showToast(L("最终校对没有完成，已保留实时转写。"), style: .info)
-                deliverTranscript(text: streamFinalDraft, duration: duration, pending: pending, detectedLanguage: "")
-                return
-            }
-            abortLiveSession(targetPID: pending.targetPID)
             completeFailure(
                 token: token,
                 title: L("这次没有转写成功"),
@@ -946,41 +680,19 @@ final class AppState: ObservableObject {
         }
     }
 
-    private func deliverTranscript(text: String,
+    private func deliverTranscript(text rawText: String,
                                    duration: TimeInterval,
                                    pending: PendingTranscription,
                                    detectedLanguage: String) {
-        let method: TranscriptInsertMethod
-        if liveText.hasInsertedText, settings.autoPaste {
-            // Live updates already wrote the earlier draft at the caret. Replace
-            // only the changed suffix with the authoritative final transcript.
-            if liveText.replace(with: text, targetPID: pending.targetPID) {
-                method = .insertedIntoApp
-                liveText.endSession(restoreClipboard: settings.restoreClipboard)
-            } else {
-                // Focus moved away while we were capturing: do not delete or
-                // type into the wrong place. Leave the final text on the clipboard.
-                TextInserter.copyToClipboard(text)
-                method = .copiedForManualPaste
-                liveText.endSession(restoreClipboard: false)
-            }
-        } else {
-            if liveText.hasInsertedText {
-                // Auto-paste was turned off mid-take; undo the live draft.
-                _ = liveText.removeInsertedText(targetPID: pending.targetPID)
-                liveText.endSession(restoreClipboard: true)
-                TextInserter.copyToClipboard(text)
-                method = .copiedOnly
-            } else {
-                liveText.endSession(restoreClipboard: true)
-                method = TextInserter.insert(
-                    text: text,
-                    autoPaste: settings.autoPaste,
-                    restoreClipboard: settings.restoreClipboard,
-                    targetPID: pending.targetPID
-                )
-            }
-        }
+        // Spoken numerals become Arabic digits once, before insertion and
+        // history. normalize is idempotent.
+        let text = NumberNormalizer.normalize(rawText)
+        let method = TextInserter.insert(
+            text: text,
+            autoPaste: settings.autoPaste,
+            restoreClipboard: settings.restoreClipboard,
+            targetPID: pending.targetPID
+        )
 
         let entry = HistoryEntry(
             text: text,
@@ -1011,50 +723,32 @@ final class AppState: ObservableObject {
 
     private func completeFailure(token: UUID, title: String, detail: String) {
         guard pendingTranscription?.token == token else { return }
-        let targetPID = pendingTranscription?.targetPID
         pendingTranscription = nil
-        liveTranscriptionTask?.cancel()
-        liveTranscriptionTask = nil
-        liveTranscriptionToken = nil
-        streamLiveTask?.cancel()
-        streamLiveTask = nil
-        streamLiveToken = nil
-        streamIsActive = false
-        streamFedSamples = 0
-        streamCommitted = ""
-        streamPreviousFull = ""
-        streamFinalDraft = ""
-        _ = liveText.removeInsertedText(targetPID: targetPID)
-        liveText.endSession(restoreClipboard: true)
         activity = .idle
         hotkeys.captureEscape = false
         showHUDResult(HUDResult(style: .failure, title: title, detail: detail), dismissAfter: 3.2)
     }
 
-    /// Cancels either live capture or an in-flight transcription. Esc maps here.
+    /// Cancels an active recording or an in-flight transcription. Esc maps here.
     func cancelDictation() {
         switch activity {
         case .idle:
             break
         case .recording:
-            let targetPID = activeRecording?.targetPID
             captureWatchdogTask?.cancel()
             captureWatchdogTask = nil
             stopElapsedTimer()
             recorder.cancel()
             activeRecording = nil
-            abortLiveSession(targetPID: targetPID)
             transcriber.cancelTranscription()
             hotkeys.captureEscape = false
             levels = Array(repeating: 0, count: 28)
-        previousLevels = levels
-        levelEpoch = 0
+            previousLevels = levels
+            levelEpoch = 0
             activity = .idle
             hideHUDNow()
         case .transcribing:
-            let targetPID = pendingTranscription?.targetPID
             pendingTranscription = nil
-            abortLiveSession(targetPID: targetPID)
             transcriber.cancelTranscription()
             hotkeys.captureEscape = false
             activity = .idle
@@ -1191,7 +885,6 @@ final class AppState: ObservableObject {
 
     func finishOnboarding() {
         settings.hasCompletedOnboarding = true
-        prepareLiveDraftModelIfNeeded()
         windowCoordinator?.closeOnboarding()
         onboardingStep = 0
         if permissions.allGranted && activeModelInstalled {

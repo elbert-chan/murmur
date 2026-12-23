@@ -43,14 +43,14 @@ jobs:
           NOTES=$(mktemp)
           awk '/^## \[/{if(found) exit; found=1} found' CHANGELOG.md > "$NOTES"
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release upload "$TAG" "dist/Murmur-${VERSION}-arm64.dmg" --clobber --repo "$GITHUB_REPOSITORY"
+            gh release upload "$TAG" "dist/Murmur-${VERSION}-universal.dmg" --clobber --repo "$GITHUB_REPOSITORY"
             gh release edit "$TAG" \
               --repo "$GITHUB_REPOSITORY" \
               --title "Murmur ${VERSION}" \
               --notes-file "$NOTES" \
               --latest
           else
-            gh release create "$TAG" "dist/Murmur-${VERSION}-arm64.dmg" \
+            gh release create "$TAG" "dist/Murmur-${VERSION}-universal.dmg" \
               --repo "$GITHUB_REPOSITORY" \
               --title "Murmur ${VERSION}" \
               --notes-file "$NOTES" \

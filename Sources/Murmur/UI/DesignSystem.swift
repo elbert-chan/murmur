@@ -20,6 +20,11 @@ enum DS {
     static let ember = Color(hex: "#EA6F47")
     static let emberSoft = Color(hex: "#FAE5DC")
     static let emberDeep = Color(hex: "#9F4529")
+    // Listening waveform (01 燃点 / Heat): quiet grey-green → warm orange at
+    // medium volume → vivid orange at loud peaks.
+    static let waveQuiet = Color(hex: "#96B3A1")
+    static let waveWarm = Color(hex: "#E2874C")
+    static let waveVivid = Color(hex: "#F66B1F")
     static let success = Color(hex: "#4C8A6C")
     static let successSoft = Color(hex: "#DFEEE4")
     static let danger = Color(hex: "#C05038")

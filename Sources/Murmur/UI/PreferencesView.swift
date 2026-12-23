@@ -41,10 +41,6 @@ struct PreferencesView: View {
         Binding(get: { state.settings.restoreClipboard }, set: { state.settings.restoreClipboard = $0 })
     }
 
-    private var liveTypingBinding: Binding<Bool> {
-        Binding(get: { state.settings.liveTyping }, set: { state.settings.liveTyping = $0 })
-    }
-
     private var soundBinding: Binding<Bool> {
         Binding(get: { state.settings.soundFeedback }, set: { state.settings.soundFeedback = $0 })
     }
@@ -60,6 +56,9 @@ struct PreferencesView: View {
     private var micDetail: String {
         if let uid = state.settings.microphoneUID {
             if let device = state.microphoneDevices.first(where: { $0.uid == uid }) {
+                if device.uid == AudioDevices.builtInMicrophoneUID {
+                    return L("正在使用 {name}。屏幕合上时它会自动停用，改用系统默认麦克风。", ["name": device.name])
+                }
                 return L("正在使用 {name}。拔掉或断开时会自动改用系统默认麦克风。", ["name": device.name])
             }
             return L("之前选择的麦克风暂时不可用，会自动改用系统默认设备。")
@@ -118,30 +117,6 @@ struct PreferencesView: View {
                     }
                     SettingDivider()
                     SettingRow(
-                        title: L("实时草稿引擎"),
-                        detail: L("边说边写使用的流式模型，默认 Nemotron 3.5 Streaming 0.6B。说话时只追加它确认的词，停止后仍由当前主模型补标点并校正定稿。")
-                    ) {
-                        HStack(spacing: 10) {
-                            if let draft = ModelCatalog.liveDraftModel {
-                                let installed = state.models.isInstalled(draft.id)
-                                HStack(spacing: 5) {
-                                    Image(systemName: installed ? "checkmark.circle.fill" : "arrow.down.circle")
-                                        .foregroundStyle(installed ? DS.success : DS.ember)
-                                    Text(installed ? L("{name} · 已安装", ["name": draft.name]) : L("实时草稿模型未安装"))
-                                        .font(DS.text(11.5, .semibold))
-                                        .foregroundStyle(installed ? DS.ink.opacity(0.74) : DS.emberDeep)
-                                        .lineLimit(1)
-                                        .minimumScaleFactor(0.78)
-                                }
-                            }
-                            Button(L("查看模型")) {
-                                state.selectedTab = .models
-                            }
-                            .buttonStyle(MurmurButtonStyle(kind: .secondary, compact: true))
-                        }
-                    }
-                    SettingDivider()
-                    SettingRow(
                         title: L("识别语言"),
                         detail: L("自动识别适合中英混说；固定语言后，短句和口音的识别会更稳定。")
                     ) {
@@ -174,18 +149,10 @@ struct PreferencesView: View {
                 SettingsGroup(title: L("写入方式")) {
                     SettingRow(
                         title: L("自动粘贴到当前输入框"),
-                        detail: L("松开说话键后，把转写结果写进光标所在的位置。原窗口不在前台时，会保留在剪贴板里。")
+                        detail: L("说完松开后，本地模型完成转写，再把整段文字写进光标所在的位置。原窗口不在前台时，会保留在剪贴板里。")
                     ) {
                         SettingsToggle(isOn: autoPasteBinding)
                             .accessibilityLabel(L("自动粘贴到当前输入框"))
-                    }
-                    SettingDivider()
-                    SettingRow(
-                        title: L("边说边写"),
-                        detail: L("说话时由流式草稿模型把已确认的词追加进输入框；停止后再用主模型补标点并校正定稿。首次开启会下载约 716 MB 的实时草稿模型。按 Esc 撤回草稿。")
-                    ) {
-                        SettingsToggle(isOn: liveTypingBinding, disabled: !state.settings.autoPaste)
-                            .accessibilityLabel(L("边说边写"))
                     }
                     SettingDivider()
                     SettingRow(

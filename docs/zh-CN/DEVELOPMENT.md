@@ -4,7 +4,7 @@
 
 ## 环境要求
 
-- macOS 14+，Apple Silicon（构建目标为 `arm64-apple-macos14.0`）
+- macOS 14+，Apple 芯片或 Intel（构建目标同时包含 `arm64-apple-macos14.0` 与 `x86_64-apple-macos14.0`）
 - Xcode Command Line Tools（`xcrun swiftc`、`codesign`、`hdiutil`、`iconutil`）
 - Node.js 22+ 与 npm
 - Python 3 + Pillow（仅在缺少 `Resources/AppIcon.icns` 需要重新生成时需要）
@@ -17,22 +17,39 @@
 
 这个脚本会：
 
-1. 用 `swiftc -O -whole-module-optimization` 编译 `Sources/Murmur/**/*.swift` 中的全部文件；
-2. 装配 `Resources/Helper`，并运行 `npm ci --ignore-scripts --omit=dev` 安装 helper 依赖；
-3. 把当前 Node 二进制复制到 `build/Helper/runtime/node`；
-4. 仅在缺少 `Resources/AppIcon.icns` 时生成图标；
-5. 组装 `dist/Murmur.app`，复制 `en.lproj` 与 `zh-Hans.lproj`、许可文本与 helper，并以标识 `com.cyy.murmur` 做 ad-hoc 签名；
-6. 运行 `dist/Murmur.app/Contents/MacOS/Murmur --self-test`。
+1. 用 `swiftc -O -whole-module-optimization` 分别编译 `arm64-apple-macos14.0` 与 `x86_64-apple-macos14.0` 两个 Swift 切片，再用 `lipo` 合成通用 `Murmur` 可执行文件；
+2. 装配 `Resources/Helper`，并运行 `npm ci --ignore-scripts --omit=dev` 安装宿主架构的 helper 依赖；
+3. 把另一架构的可选原生模块安装进同一份 helper，在需要时从 nodejs.org 下载匹配的官方 Node 运行时（可用 `MURMUR_OTHER_NODE` 指向本地文件），并把两份 Node 二进制合成通用的 `runtime/node`；
+4. 校验两个应用切片、两个 Node 切片、两个 transcribe.cpp 原生包（`darwin-arm64-metal` 与 `darwin-x64-cpu`）及两个 koffi 架构包都存在；
+5. 仅在缺少 `Resources/AppIcon.icns` 时生成图标；
+6. 组装 `dist/Murmur.app`，复制 `en.lproj` 与 `zh-Hans.lproj`、许可文本与 helper，并以标识 `com.cyy.murmur` 做 ad-hoc 签名；
+7. 运行 `dist/Murmur.app/Contents/MacOS/Murmur --self-test`。
 
 生成磁盘映像：
 
 ```bash
-./scripts/make_dmg.sh   # 生成 dist/Murmur-<version>-arm64.dmg
+./scripts/make_dmg.sh   # 生成 dist/Murmur-<version>-universal.dmg
 ```
 
 `make_dmg.sh` 会校验签名、再次运行自检、加入 Applications 快捷方式与双语 `Read Me.txt`，然后挂载校验磁盘映像。
 
 `Package.swift` 让 `swift build` 在开发时可直接做类型检查/编译 Swift 源码。它不会打包 helper、资源、应用图标或 `.lproj` 文案表；要得到可运行的应用请用 `scripts/build.sh`。
+
+通用构建第一次运行需要联网（除 `npm ci` 外，还要下载另一架构的 Node 运行时）；可用 `MURMUR_OTHER_NODE` 指向缺少架构的本地 node 二进制。构建后可检查：
+
+```bash
+lipo -archs dist/Murmur.app/Contents/MacOS/Murmur     # x86_64 arm64
+lipo -archs dist/Murmur.app/Contents/Resources/Helper/runtime/node
+lipo -archs dist/Murmur.app/Contents/Resources/Helper/node_modules/@transcribe-cpp/darwin-x64-cpu/libggml.dylib
+```
+
+在装有 Rosetta 的 Apple 芯片 Mac 上，可这样冒烟测试 Intel 切片：
+
+```bash
+arch -x86_64 dist/Murmur.app/Contents/MacOS/Murmur --self-test
+```
+
+Apple 芯片上的 helper 使用 Metal；Intel 上使用 CPU 后端。
 
 版本只在 `Resources/Info.plist` 中定义一次（`CFBundleShortVersionString` / `CFBundleVersion`）。`scripts/make_dmg.sh`、发布工作流与界面都从那里读取。不要在 Swift 或构建脚本里硬编码版本。
 
@@ -58,7 +75,7 @@
 dist/Murmur.app/Contents/MacOS/Murmur --self-test
 ```
 
-自检覆盖文本规范化、实时草稿策略、剪贴板恢复延迟、模型目录不变量、设置迁移、历史持久化、RMS、按键码、bundle 资源，以及本地化层（语言解析、随语言而变的默认值、英中查表）。它不需要麦克风权限或已下载的模型（bundle 资源检查使用应用 bundle 本身）。
+自检覆盖文本清理、中文数字书写规范（含 80 句基准和对抗边界）、模型目录不变量、设置迁移、历史持久化、RMS、按键码、bundle 资源，以及本地化层（语言解析、随语言而变的默认值、英中查表）。它不需要麦克风权限或已下载的模型（bundle 资源检查使用应用 bundle 本身）。
 
 ## 本地化
 
@@ -91,7 +108,7 @@ Murmur 提供 English 与简体中文界面。界面语言与识别语言保持�
 - 不要在调用处根据 `Locale.current` 分支。使用 `L10n.language` / `L10n.locale` 以及下面的模型目录辅助函数。
 - 界面语言设置无需重启即可生效；修改 `.strings` 文件需要重新构建。
 
-0.1.0 支持的组合是 English 与简体中文。增加第三种语言还需要扩展 `AppLanguage`、`ResolvedAppLanguage` 与 `L10n`（目前只载入英文表），新增翻译后的 `<locale>.lproj`，在 `CFBundleLocalizations` 中声明，加入 `scripts/build.sh` 的装配，并定义其模型默认值。
+0.2.0 支持的组合是 English 与简体中文。增加第三种语言还需要扩展 `AppLanguage`、`ResolvedAppLanguage` 与 `L10n`（目前只载入英文表），新增翻译后的 `<locale>.lproj`，在 `CFBundleLocalizations` 中声明，加入 `scripts/build.sh` 的装配，并定义其模型默认值。
 
 ### 随语言而变的默认值与测试
 
@@ -117,7 +134,6 @@ Murmur 提供 English 与简体中文界面。界面语言与识别语言保持�
 - `dumpState path=/abs/state.json`
 - `transcribeFixture path=... language=... output=...`
 - `insertText text=... output=...`
-- `liveTypeFixture path=... language=... output=...`
 - `selectModel id=...`、`downloadModel id=...`、`reloadModel`、`quit`
 
 在独立的 support 目录与 defaults suite 下运行 QA，不要指向真实历史或模型下载。始终使用绝对路径。QA 快照与 HUD 文案使用当前界面语言；在设置里切换语言，并在两种语言下分别抓取同一状态。
@@ -142,7 +158,7 @@ DistributedNotificationCenter.default().postNotificationName(
 - `AppState` 是听写、模型、历史与窗口状态唯一的 `@MainActor` 协调器。
 - UI 视图使用 `@EnvironmentObject var state: AppState`。局部视图状态使用 `@StateObject` + `ViewState`（当前工具链缺少 `@State` 所需的 SwiftUI 宏插件）。
 - 没有 storyboard 或 Xcode 工程；资源由脚本装配。
-- `LiveTextWriter` 必须在主 actor 上运行。它会向系统发送合成按键事件；务必先检查焦点，绝不要发送给不受信任的目标。
+- `TextInserter` 会向系统发送合成粘贴按键事件；务必先检查焦点，绝不要发送给不受信任的目标。
 - 所有用户可见文案都通过 `L(...)`；保持英文译文与 `zh-Hans` 恒等条目同步，并使用命名占位符。详见[本地化](#本地化)。
 - 界面语言与识别语言相互独立；不要互相推导。随语言而变的模型选择放在 `ModelCatalog` 与 `AppSettings.firstLaunch()`，不要放在视图里。
 - 注释应解释约束与不明显的决策，不要叙述修改历史。发布历史写在 `CHANGELOG.md`。
@@ -159,7 +175,7 @@ DistributedNotificationCenter.default().postNotificationName(
 1. 检出仓库、安装 Node.js 22，并清理 runner 磁盘空间；
 2. 运行 `./scripts/build.sh` 与 `./scripts/make_dmg.sh`（两者都会运行自检；`make_dmg.sh` 还会校验签名并挂载检查映像）；
 3. 从 `Resources/Info.plist` 读取 `CFBundleShortVersionString`，得到 `TAG=v<version>`；
-4. 发布已存在时用 `--clobber` 上传 `dist/Murmur-<version>-arm64.dmg`，否则用 `--latest` 创建 release；使用 GitHub CLI 与工作流令牌；
+4. 发布已存在时用 `--clobber` 上传 `dist/Murmur-<version>-universal.dmg`，否则用 `--latest` 创建 release；使用 GitHub CLI 与工作流令牌；
 5. 使用 `CHANGELOG.md` 最上方的 `## [version]` 章节作为发布说明。
 
 标签由 `Info.plist` 推导，而不是取自推送的 ref，所以请给提交打上与版本一致的 `v<version>` 标签。手动运行会发布所选分支当前的版本。没有 pull request CI：推送前请在本地运行 `./scripts/build.sh`。工作流不会公证应用；发布版本为 ad-hoc 签名。

@@ -107,7 +107,6 @@ struct AppSettings: Codable, Equatable {
     var microphoneUID: String? = nil
     var activeModelID = ModelCatalog.defaultModelID
     var autoPaste = true
-    var liveTyping = true
     var restoreClipboard = true
     var soundFeedback = false
     var launchAtLogin = false
@@ -116,7 +115,7 @@ struct AppSettings: Codable, Equatable {
 
     enum CodingKeys: String, CodingKey {
         case hasCompletedOnboarding, uiLanguage, holdKey, handsFreeShortcut, languageCode, microphoneUID, activeModelID
-        case autoPaste, liveTyping, restoreClipboard, soundFeedback, launchAtLogin, preloadModel, preferMirror
+        case autoPaste, restoreClipboard, soundFeedback, launchAtLogin, preloadModel, preferMirror
     }
 
     init() {}
@@ -131,7 +130,6 @@ struct AppSettings: Codable, Equatable {
         microphoneUID = try c.decodeIfPresent(String.self, forKey: .microphoneUID)
         activeModelID = try c.decodeIfPresent(String.self, forKey: .activeModelID) ?? ModelCatalog.defaultModelID
         autoPaste = try c.decodeIfPresent(Bool.self, forKey: .autoPaste) ?? true
-        liveTyping = try c.decodeIfPresent(Bool.self, forKey: .liveTyping) ?? true
         restoreClipboard = try c.decodeIfPresent(Bool.self, forKey: .restoreClipboard) ?? true
         soundFeedback = try c.decodeIfPresent(Bool.self, forKey: .soundFeedback) ?? false
         launchAtLogin = try c.decodeIfPresent(Bool.self, forKey: .launchAtLogin) ?? false

@@ -8,10 +8,6 @@ import { TranscribeModel, setLogHandler } from 'transcribe-cpp';
 
 let model = null;
 let loadedPath = null;
-let draftModel = null;
-let draftLoadedPath = null;
-let draftSession = null;
-let activeStream = null;
 let queue = Promise.resolve();
 let activeAbort = null;
 let shuttingDown = false;
@@ -48,26 +44,6 @@ function decodePcm(encoded) {
   const copy = new ArrayBuffer(buffer.length);
   new Uint8Array(copy).set(buffer);
   return new Float32Array(copy);
-}
-
-async function resetDraftStream() {
-  if (activeStream) {
-    try { activeStream.reset(); } catch {}
-    activeStream = null;
-  }
-  if (draftSession) {
-    try { draftSession.dispose(); } catch {}
-    draftSession = null;
-  }
-}
-
-async function disposeDraftModel() {
-  await resetDraftStream();
-  if (draftModel) {
-    try { draftModel.dispose(); } catch {}
-    draftModel = null;
-    draftLoadedPath = null;
-  }
 }
 
 async function handleLoad(request) {
@@ -123,79 +99,9 @@ async function handleTranscribe(request) {
   }
 }
 
-// MARK: Live draft stream (Nemotron streaming model)
-
-async function handleStreamStart(request) {
-  if (typeof request.modelPath !== 'string' || request.modelPath.length === 0) {
-    throw new Error('modelPath is required');
-  }
-  const started = Date.now();
-  if (draftLoadedPath !== request.modelPath) {
-    await disposeDraftModel();
-    draftModel = await TranscribeModel.load(request.modelPath, {});
-    draftLoadedPath = request.modelPath;
-  }
-  await resetDraftStream();
-  draftSession = draftModel.createSession();
-  const options = { commitPolicy: 'stable_prefix' };
-  if (request.language && request.language !== 'auto') options.language = request.language;
-  activeStream = await draftSession.stream(options);
-  const device = draftModel.device || {};
-  send({
-    id: request.id,
-    type: 'streamStarted',
-    ok: true,
-    modelPath: draftLoadedPath,
-    backend: draftModel.backend || '',
-    device: device.description || '',
-    elapsedMs: Date.now() - started
-  });
-}
-
-async function handleStreamAudio(request) {
-  if (!activeStream) throw new Error('No live draft stream is active');
-  const pcm = decodePcm(request.pcm);
-  const update = await activeStream.feed(pcm);
-  const text = activeStream.text;
-  send({
-    id: request.id,
-    type: 'streamUpdate',
-    ok: true,
-    committed: text.committed || '',
-    tentative: text.tentative || '',
-    full: text.full || '',
-    committedChanged: !!update.committedChanged,
-    tentativeChanged: !!update.tentativeChanged,
-    revision: update.revision || 0,
-    inputReceivedMs: update.inputReceivedMs || 0,
-    audioCommittedMs: update.audioCommittedMs || 0
-  });
-}
-
-async function handleStreamFinish(request) {
-  if (!activeStream) throw new Error('No live draft stream is active');
-  const update = await activeStream.finalize();
-  const text = activeStream.text;
-  const snapshot = activeStream.snapshot || {};
-  const finalText = snapshot.text || text.full || '';
-  const committed = text.committed || '';
-  const language = snapshot.language || '';
-  await resetDraftStream();
-  send({
-    id: request.id,
-    type: 'streamFinal',
-    ok: true,
-    text: finalText,
-    committed,
-    language,
-    isFinal: !!update.isFinal
-  });
-}
-
 async function handleShutdown() {
   shuttingDown = true;
   if (activeAbort) { try { activeAbort.abort(); } catch {} }
-  await disposeDraftModel();
   if (model) {
     try { model.dispose(); } catch {}
     model = null;
@@ -216,21 +122,7 @@ async function handleRequest(request) {
       case 'transcribe':
         await handleTranscribe(request);
         break;
-      case 'streamStart':
-        await handleStreamStart(request);
-        break;
-      case 'streamAudio':
-        await handleStreamAudio(request);
-        break;
-      case 'streamFinish':
-        await handleStreamFinish(request);
-        break;
-      case 'streamCancel':
-        await resetDraftStream();
-        send({ id: request.id, type: 'streamCancelled', ok: true });
-        break;
       case 'unload':
-        await disposeDraftModel();
         if (model) { try { model.dispose(); } catch {} }
         model = null;
         loadedPath = null;
@@ -271,7 +163,6 @@ rl.on('line', (line) => {
 
 rl.on('close', () => {
   if (!shuttingDown) {
-    if (draftModel) { try { draftModel.dispose(); } catch {} }
     if (model) { try { model.dispose(); } catch {} }
   }
   process.exit(0);

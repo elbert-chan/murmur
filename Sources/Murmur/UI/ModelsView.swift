@@ -15,31 +15,13 @@ struct ModelsView: View {
 
                 CurrentEnginePanel()
 
-                if let draft = ModelCatalog.liveDraftModel {
-                    VStack(alignment: .leading, spacing: 10) {
-                        HStack(alignment: .firstTextBaseline, spacing: 8) {
-                            Text(L("实时草稿引擎"))
-                                .font(DS.text(12, .semibold))
-                                .foregroundStyle(DS.muted)
-                            Text(L("边说边写时只追加它确认的词；按下停止后，由主模型补标点并校正定稿。"))
-                                .font(DS.text(11.5))
-                                .foregroundStyle(DS.faint)
-                        }
-                        .padding(.horizontal, 4)
-                        ModelCard(model: draft) {
-                            removalCandidate.value = draft
-                            showingRemoval.value = true
-                        }
-                    }
-                }
-
-                Text(L("最终转写模型"))
+                Text(L("转写模型"))
                     .font(DS.text(12, .semibold))
                     .foregroundStyle(DS.muted)
                     .padding(.horizontal, 4)
 
                 VStack(spacing: 12) {
-                    ForEach(ModelCatalog.finalModels) { model in
+                    ForEach(ModelCatalog.all) { model in
                         ModelCard(model: model) {
                             removalCandidate.value = model
                             showingRemoval.value = true
@@ -270,7 +252,6 @@ private struct ModelCard: View {
     private var downloadState: ModelDownloadState { state.models.state(for: model.id) }
     private var isActive: Bool { state.settings.activeModelID == model.id && installed }
     private var isBusy: Bool { state.isDictationBusy }
-    private var isDraft: Bool { model.isLiveDraftOnly }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -330,7 +311,6 @@ private struct ModelCard: View {
         case "qwen3-0.6b": return "text.bubble.fill"
         case "sensevoice-small": return "bolt.fill"
         case "qwen3-1.7b": return "sparkles"
-        case "nemotron-3.5-streaming-0.6b": return "waveform"
         default: return "globe"
         }
     }
@@ -340,7 +320,6 @@ private struct ModelCard: View {
         case "qwen3-0.6b": return DS.sageSoft
         case "sensevoice-small": return DS.emberSoft
         case "qwen3-1.7b": return DS.sidebar
-        case "nemotron-3.5-streaming-0.6b": return DS.sageSoft
         default: return Color(hex: "#E9E4F0")
         }
     }
@@ -350,7 +329,6 @@ private struct ModelCard: View {
         case "qwen3-0.6b": return DS.sageDeep
         case "sensevoice-small": return DS.emberDeep
         case "qwen3-1.7b": return DS.ink.opacity(0.78)
-        case "nemotron-3.5-streaming-0.6b": return DS.sageDeep
         default: return Color(hex: "#5B4D78")
         }
     }
@@ -365,9 +343,6 @@ private struct ModelCard: View {
             }
             if isActive {
                 Pill(text: L("使用中"), kind: .dark, icon: "checkmark")
-            }
-            if isDraft && installed {
-                Pill(text: state.settings.liveTyping ? L("实时草稿已开启") : L("已就绪"), kind: .dark, icon: "checkmark")
             }
         }
     }
@@ -411,25 +386,7 @@ private struct ModelCard: View {
             .disabled(isBusy)
         case .idle:
             if installed {
-                if isDraft {
-                    VStack(spacing: 6) {
-                        HStack(spacing: 5) {
-                            Image(systemName: "checkmark.circle.fill").foregroundStyle(DS.success)
-                            Text(L("已安装"))
-                        }
-                        .font(DS.text(12, .semibold))
-                        .foregroundStyle(DS.ink.opacity(0.74))
-                        Button(action: onRequestRemove) {
-                            Label(L("删除模型文件"), systemImage: "trash")
-                                .font(DS.text(10.5, .medium))
-                        }
-                        .buttonStyle(.plain)
-                        .foregroundStyle(DS.muted)
-                        .disabled(isBusy)
-                        .help(L("删除模型文件"))
-                    }
-                    .frame(width: 116, alignment: .trailing)
-                } else if isActive {
+                if isActive {
                     HStack(spacing: 5) {
                         if state.isEngineBusyLoading {
                             ProgressView().controlSize(.mini).scaleEffect(0.7)
@@ -466,14 +423,12 @@ private struct ModelCard: View {
                     .frame(width: 116, alignment: .trailing)
                 }
             } else {
-                Button(isDraft ? L("下载") : L("下载并使用")) {
+                Button(L("下载并使用")) {
                     state.downloadModel(model)
                 }
-                .buttonStyle(MurmurButtonStyle(kind: isDraft ? .secondary : .primary, compact: true))
+                .buttonStyle(MurmurButtonStyle(kind: .primary, compact: true))
                 .disabled(isBusy)
-                .accessibilityLabel(isDraft
-                    ? L("下载实时草稿模型 {name}", ["name": model.name])
-                    : L("下载并使用 {name}", ["name": model.name]))
+                .accessibilityLabel(L("下载并使用 {name}", ["name": model.name]))
             }
         }
     }

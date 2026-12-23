@@ -6,7 +6,7 @@ enum AppPaths {
     /// Version comes from the app bundle's Info.plist so packaging and UI
     /// cannot drift apart. The fallback is for running an unbundled binary.
     static let version: String = {
-        (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String) ?? "0.1.0"
+        (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String) ?? "0.2.0"
     }()
 
     static let supportDirectory: URL = {

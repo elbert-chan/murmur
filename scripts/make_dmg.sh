@@ -6,7 +6,7 @@ cd "$ROOT"
 
 APP="$ROOT/dist/Murmur.app"
 VERSION="$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' Resources/Info.plist)"
-DMG="$ROOT/dist/Murmur-${VERSION}-arm64.dmg"
+DMG="$ROOT/dist/Murmur-${VERSION}-universal.dmg"
 STAGE="$ROOT/build/dmg"
 VOLUME="Murmur"
 
