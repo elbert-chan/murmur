@@ -9,7 +9,7 @@ English | [简体中文](README.zh-CN.md)
 
 ## Features
 
-- **Hold to talk, or go hands-free** — hold Fn (or right Option, right Command, or F5), or press `⌥Space` to start and press it again to finish; `Esc` cancels.
+- **Hold to talk, or go hands-free** — hold Fn (or either Option key, right Command, or F5); pick a hands-free shortcut (`⌥Space` by default, `⌃Space`, `⌃⇧Space`, or off) to start and press it again to finish. `Esc` cancels. Pressing another key while holding Option passes the shortcut through without dictating, except for the hands-free shortcut.
 - **Headset friendly** — with the lid closed, Murmur skips the disabled built-in microphone and uses the system default headset microphone; if no external mic is available it says so clearly.
 - **Speak, release, done** — hold Fn (or go hands-free); when you stop, the active local model transcribes the whole clip and writes the finished text in one piece. There is no live draft and no separate streaming model to download.
 - **Arabic digits** — exact quantities from ten up, dates, times, money, percentages, units, versions and phone numbers are written as Arabic numerals in the final text. 1–9 ordinary counts and all approximations stay in Chinese; English number words stay as spoken, and idioms/fractions are untouched.

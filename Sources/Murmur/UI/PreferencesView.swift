@@ -96,14 +96,14 @@ struct PreferencesView: View {
                 SettingsGroup(title: L("说话方式")) {
                     SettingRow(
                         title: L("按住说话键"),
-                        detail: L("按住开始，松开后转写。Fn 最顺手；如果和系统语音控制冲突，可以换成右 Option。Esc 随时取消。")
+                        detail: L("按住开始，松开后转写。Fn 最顺手；如果和系统语音控制冲突，可以换成任意一侧的 Option。按住 Option 时按其它键会放行并取消这次听写；免按住快捷键除外。Esc 随时取消。")
                     ) {
                         HoldKeySelector()
                     }
                     SettingDivider()
                     SettingRow(
                         title: L("免按住快捷键"),
-                        detail: L("按一次开始连续听写，再按一次结束并校正；Esc 取消。默认 ⌥ Space；如果按住说话键用的是右侧 Option，请改成 ⌃ Space。")
+                        detail: L("按一次开始连续听写，再按一次结束并校正；Esc 取消。可选 ⌥ Space、⌃ Space 或 ⌃⇧ Space；⌃ Space 可能与系统输入法切换冲突。")
                     ) {
                         Picker(L("免按住快捷键"), selection: handsFreeBinding) {
                             ForEach(HandsFreeShortcut.allCases) { shortcut in
@@ -258,7 +258,7 @@ private struct HoldKeySelector: View {
     private func shortTitle(_ key: HoldKey) -> String {
         switch key {
         case .fn: return "Fn"
-        case .rightOption: return L("右 Option")
+        case .option: return "Option"
         case .rightCommand: return L("右 Cmd")
         case .f5: return "F5"
         }

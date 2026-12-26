@@ -5,7 +5,9 @@ import CoreGraphics
 
 enum HoldKey: String, Codable, CaseIterable, Identifiable {
     case fn = "fn"
-    case rightOption = "right_option"
+    /// Either Option key. The raw value is the legacy `right_option` spelling
+    /// so settings saved by earlier builds keep decoding to this option.
+    case option = "right_option"
     case rightCommand = "right_command"
     case f5 = "f5"
 
@@ -15,7 +17,7 @@ enum HoldKey: String, Codable, CaseIterable, Identifiable {
     var glyph: String {
         switch self {
         case .fn: return "fn"
-        case .rightOption: return "⌥"
+        case .option: return "⌥"
         case .rightCommand: return "⌘"
         case .f5: return "F5"
         }
@@ -24,7 +26,7 @@ enum HoldKey: String, Codable, CaseIterable, Identifiable {
     var title: String {
         switch self {
         case .fn: return L("Fn 键")
-        case .rightOption: return L("右侧 Option")
+        case .option: return L("左 / 右 Option")
         case .rightCommand: return L("右侧 Command")
         case .f5: return L("F5")
         }
@@ -33,19 +35,19 @@ enum HoldKey: String, Codable, CaseIterable, Identifiable {
     var subtitle: String {
         switch self {
         case .fn: return L("左下角，带地球图标")
-        case .rightOption: return L("空格键右边")
+        case .option: return L("左右两侧都可以")
         case .rightCommand: return L("空格键右边")
         case .f5: return L("键盘功能键区")
         }
     }
 
-    /// Virtual key code that identifies this physical key in a CGEventTap.
-    var keyCode: CGKeyCode {
+    /// Virtual key codes that identify this hold key in a CGEventTap.
+    var keyCodes: Set<CGKeyCode> {
         switch self {
-        case .fn: return 63
-        case .rightOption: return 61
-        case .rightCommand: return 54
-        case .f5: return 96
+        case .fn: return [63]
+        case .option: return [58, 61]
+        case .rightCommand: return [54]
+        case .f5: return [96]
         }
     }
 
@@ -58,6 +60,7 @@ enum HoldKey: String, Codable, CaseIterable, Identifiable {
 enum HandsFreeShortcut: String, Codable, CaseIterable, Identifiable {
     case optionSpace = "option_space"
     case controlSpace = "control_space"
+    case controlShiftSpace = "control_shift_space"
     case off = "off"
 
     var id: String { rawValue }
@@ -66,6 +69,7 @@ enum HandsFreeShortcut: String, Codable, CaseIterable, Identifiable {
         switch self {
         case .optionSpace: return "⌥ Space"
         case .controlSpace: return "⌃ Space"
+        case .controlShiftSpace: return "⌃⇧ Space"
         case .off: return L("不使用")
         }
     }

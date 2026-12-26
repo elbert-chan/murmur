@@ -19,7 +19,7 @@ International-ready, universal release with final-only dictation, a context-awar
 - Listening-waveform design archive under `docs/design/waveform-animations/` with five live candidates, a bilingual README, and an animated before/after palette preview; 01 燃点 was chosen, the other four remain design-only.
 - QA harness actions `beginRecording`, `finishRecording`, `cancelDictation`, `setMicrophone`, `transcribeFixture`, `insertText` and more, plus a richer `dumpState` (microphone list, selected mic, built-in display state, live levels).
 - On startup, `ModelStore.removeRetiredLiveDraftArtifacts()` removes leftover files from the retired streaming draft model (GGUF, assembly and part files) and reports freed space with a toast.
-- Built-in `--self-test` with **62 checks**, including an 80-pair Chinese number writing benchmark (47 standard sentences + 33 adversarial edges), language resolution, locale-aware defaults, string tables, Bluetooth / wired / closed-lid microphone selection, history, settings migration and model catalog invariants.
+- Built-in `--self-test` with **72 checks**, including an 80-pair Chinese number writing benchmark (47 standard sentences + 33 adversarial edges), language resolution, locale-aware defaults, string tables, Bluetooth / wired / closed-lid microphone selection, history, settings migration and model catalog invariants.
 
 ### Changed
 
@@ -27,6 +27,7 @@ International-ready, universal release with final-only dictation, a context-awar
 - Model choice is now four final models only: Qwen3-ASR 0.6B / 1.7B, SenseVoice Small, Whisper Large v3 Turbo. The catalog no longer offers or auto-downloads a separate streaming draft model (previously about 716 MB).
 - Models page lists only the transcription models; Settings has no live-draft engine or live-typing controls. Auto-paste copy states that the finished text is written after the local transcription completes.
 - Model badges make the language recommendation explicit: “Chinese pick” for Qwen3-ASR 0.6B and “English pick” for Whisper Large v3 Turbo. The ready hint names both ways to talk in the active language.
+- **Option is now a two-sided hold key.** Left and right Option both start hold-to-talk. Pressing another key or modifier while Option is held passes that shortcut through and cancels the hold without transcribing (the hands-free shortcut is the exception). Hands-free can be set to `⌥Space`, `⌃Space`, `⌃⇧Space`, or off; `⌃⇧Space` avoids the system input-source `⌃Space` shortcut.
 - Listening waveform: noise-gated auto-gain over the recent 28-bar window, height from `4.4 + normalized × 24.1 pt`, opacity from 0.76 → 1.0, and a three-stage color ramp driven by `smoothstep(0.12, 0.48, level)` and `smoothstep(0.56, 0.90, level)`. Quiet bars are static (no ripple); the quiet tint is `#96B3A1`.
 - Audio level mapping spans -55…-12 dB (was -55…-20 dB) to leave headroom above ordinary speech; level smoothing is 45 ms attack / 130 ms release. The 80 ms scroll cadence and 2.24 s sweep are unchanged.
 - README, architecture, development docs and third-party notices describe the final-only flow; no streaming protocol or draft model remains.

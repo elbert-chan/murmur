@@ -101,6 +101,8 @@
 "右 Option" = "Right Option";
 "右侧 Command" = "Right Command";
 "右侧 Option" = "Right Option";
+"左 / 右 Option" = "Left / right Option";
+"左右两侧都可以" = "Either side works";
 "启动与模型" = "Startup & models";
 "启动时预热模型" = "Preload the model at launch";
 "嗨，我是 Murmur。" = "Hi, I'm Murmur.";
@@ -153,13 +155,13 @@
 "按" = "Press";
 "按 {shortcut} 可以开始免按住听写，再按一次结束；两种方式随时可用。" = "Press {shortcut} to start hands-free dictation and press it again to stop; both ways are always available.";
 "按 ⌘V 粘贴到当前输入框" = "Press ⌘V to paste into the current field";
-"按一次开始连续听写，再按一次结束并校正；Esc 取消。默认 ⌥ Space；如果按住说话键用的是右侧 Option，请改成 ⌃ Space。" = "Press once to start continuous dictation, press again to finish and clean up. Esc cancels. Defaults to ⌥ Space; if your hold key is right Option, change this to ⌃ Space.";
+"按一次开始连续听写，再按一次结束并校正；Esc 取消。可选 ⌥ Space、⌃ Space 或 ⌃⇧ Space；⌃ Space 可能与系统输入法切换冲突。" = "Press once to start continuous dictation, press again to finish and clean up. Esc cancels. Choose ⌥ Space, ⌃ Space, or ⌃⇧ Space; ⌃ Space may conflict with the system input-source shortcut.";
 "按住" = "Hold";
 "按住 Esc 可以随时取消。正在说的内容不会被写入。" = "Hold Esc to cancel at any time. Nothing you're saying will be written.";
 "按住 {key} 说第一句话，它会被留在这里。" = "Hold {key} and say your first sentence. It'll be saved here.";
 "按住 {key} 说话" = "Hold {key} to talk";
 "按住 {key} 说话，或按 {handsFree} 开始免按住，再按结束" = "Hold {key} to talk, or press {handsFree} to start hands-free, then press again to finish";
-"按住开始，松开后转写。Fn 最顺手；如果和系统语音控制冲突，可以换成右 Option。Esc 随时取消。" = "Hold to start, release to transcribe. Fn is the easiest fit; if it conflicts with system Voice Control, switch to right Option. Esc cancels at any time.";
+"按住开始，松开后转写。Fn 最顺手；如果和系统语音控制冲突，可以换成任意一侧的 Option。按住 Option 时按其它键会放行并取消这次听写；免按住快捷键除外。Esc 随时取消。" = "Hold to start, release to transcribe. Fn is the easiest fit; if it conflicts with system Voice Control, switch to either Option key. While holding Option, pressing another key passes it through and cancels the take, except for the hands-free shortcut. Esc cancels at any time.";
 "按住说话" = "Hold to talk";
 "按住说话键" = "Hold-to-talk key";
 "按住说话键，说完再松开。" = "Hold the talk key, speak, then release.";

@@ -59,7 +59,7 @@ final class AppState: ObservableObject {
         let token: UUID
         let targetPID: pid_t?
         let startedAt: Date
-        let manual: Bool
+        var manual: Bool
     }
 
     private struct PendingTranscription {
@@ -404,6 +404,12 @@ final class AppState: ObservableObject {
             if activity == .recording, activeRecording?.manual == false {
                 finishRecording()
             }
+        case .cancelledByChord:
+            // The key was part of an Option shortcut, which was passed through
+            // to the system. Discard the hold-started take without a HUD error.
+            if activity == .recording, activeRecording?.manual == false {
+                cancelDictation()
+            }
         case .escape:
             cancelDictation()
         case .handsFreeToggle:
@@ -413,6 +419,11 @@ final class AppState: ObservableObject {
             case .recording:
                 if activeRecording?.manual == true {
                     finishRecording()
+                } else if var active = activeRecording {
+                    // Option can be both a hold key and the first half of ⌥Space.
+                    // A Space press turns the ongoing hold into a hands-free take.
+                    active.manual = true
+                    activeRecording = active
                 }
             case .transcribing:
                 // Wait for the final pass; Esc is the explicit cancel gesture.

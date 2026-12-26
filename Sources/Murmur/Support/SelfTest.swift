@@ -1,4 +1,5 @@
 import Foundation
+import CoreGraphics
 
 /// Fast, dependency-free checks that run with `Murmur --self-test`.
 /// They cover the pure logic and on-disk persistence, not TCC or audio hardware.
@@ -219,7 +220,7 @@ enum SelfTestRunner {
 
         // Settings persistence / backwards compatible decoding
         var settings = AppSettings()
-        settings.holdKey = .rightOption
+        settings.holdKey = .option
         settings.languageCode = "zh"
         settings.autoPaste = false
         settings.restoreClipboard = false
@@ -300,8 +301,64 @@ enum SelfTestRunner {
         check(!noMic.hasUsableMic, "Closed lid with only the built-in mic reports no usable microphone")
 
         // Hold keys
-        check(HoldKey.fn.keyCode == 63 && HoldKey.rightOption.keyCode == 61, "Physical hold-key codes are correct")
+        check(HoldKey.fn.keyCodes == [63] && HoldKey.option.keyCodes == [58, 61],
+              "Both physical Option keys are the Option hold key")
         check(HoldKey.allCases.allSatisfy { !$0.glyph.isEmpty && !$0.releaseHint.isEmpty }, "Every hold key has HUD copy")
+
+        let hotkey = HotkeyMonitor()
+        hotkey.configure(key: .option)
+        var hotkeyEvents: [HotkeyMonitor.Event] = []
+        hotkey.onEvent = { hotkeyEvents.append($0) }
+        func sendHotkey(_ type: CGEventType, _ keyCode: CGKeyCode, _ flags: CGEventFlags) -> Bool {
+            let event = makeHotkeyEvent(type: type, keyCode: keyCode, flags: flags)
+            let result = hotkey.handle(type: type, event: event)
+            return result?.takeUnretainedValue() === event
+        }
+
+        check(sendHotkey(.flagsChanged, 58, .maskAlternate) && hotkeyEvents == [.pressed],
+              "Left Option press starts hold-to-talk")
+        check(sendHotkey(.keyDown, 122, [.maskAlternate, .maskSecondaryFn])
+              && hotkeyEvents == [.pressed, .cancelledByChord],
+              "Option+F1 is passed through and cancels hold-to-talk")
+        _ = sendHotkey(.flagsChanged, 58, [])
+        check(hotkeyEvents == [.pressed, .cancelledByChord],
+              "The cancelled hold does not finish at Option release")
+        _ = sendHotkey(.flagsChanged, 61, .maskAlternate)
+        check(hotkeyEvents.last == .pressed, "Right Option press starts hold-to-talk")
+        _ = sendHotkey(.flagsChanged, 61, [])
+        check(hotkeyEvents.last == .released, "Right Option release finishes hold-to-talk")
+
+        hotkeyEvents.removeAll()
+        _ = sendHotkey(.flagsChanged, 56, .maskShift)
+        _ = sendHotkey(.flagsChanged, 58, [.maskAlternate, .maskShift])
+        check(hotkeyEvents.isEmpty, "Option pressed while another modifier is held does not start dictation")
+        _ = sendHotkey(.flagsChanged, 58, .maskShift)
+        _ = sendHotkey(.flagsChanged, 56, [])
+        check(hotkeyEvents.isEmpty, "A modifier-first Option chord stays silent through release")
+
+        hotkeyEvents.removeAll()
+        _ = sendHotkey(.flagsChanged, 58, .maskAlternate)
+        let optionSpaceDown = makeHotkeyEvent(type: .keyDown, keyCode: 49, flags: .maskAlternate)
+        let optionSpaceResult = hotkey.handle(type: .keyDown, event: optionSpaceDown)
+        check(optionSpaceResult == nil && hotkeyEvents == [.pressed, .handsFreeToggle],
+              "Option+Space is the hands-free toggle even while Option is the hold key")
+        _ = sendHotkey(.keyUp, 49, .maskAlternate)
+        _ = sendHotkey(.flagsChanged, 58, [])
+        hotkeyEvents.removeAll()
+        hotkey.configure(handsFree: .controlSpace)
+        _ = sendHotkey(.flagsChanged, 59, .maskControl)
+        _ = sendHotkey(.keyDown, 49, .maskControl)
+        check(hotkeyEvents == [.handsFreeToggle],
+              "Control+Space remains an optional hands-free chord without the hold path")
+        _ = sendHotkey(.keyUp, 49, .maskControl)
+        _ = sendHotkey(.flagsChanged, 59, [])
+        hotkeyEvents.removeAll()
+        hotkey.configure(handsFree: .controlShiftSpace)
+        _ = sendHotkey(.flagsChanged, 59, .maskControl)
+        _ = sendHotkey(.flagsChanged, 56, [.maskControl, .maskShift])
+        _ = sendHotkey(.keyDown, 49, [.maskControl, .maskShift])
+        check(hotkeyEvents == [.handsFreeToggle],
+              "Control+Shift+Space is an independent hands-free chord")
 
         // Language resolution, locale-aware defaults and string tables
         let englishSystem = AppLanguage.resolved(.system, preferredLanguages: ["en-CN", "zh-Hans-CN"])
@@ -340,4 +397,12 @@ enum SelfTestRunner {
         print("\n\(passed) passed, \(failed) failed")
         exit(failed == 0 ? 0 : 1)
     }
+}
+
+private func makeHotkeyEvent(type: CGEventType, keyCode: CGKeyCode, flags: CGEventFlags) -> CGEvent {
+    let event = CGEvent(keyboardEventSource: nil, virtualKey: keyCode, keyDown: type == .keyDown)!
+    event.type = type
+    event.flags = flags
+    event.setIntegerValueField(.keyboardEventKeycode, value: Int64(keyCode))
+    return event
 }

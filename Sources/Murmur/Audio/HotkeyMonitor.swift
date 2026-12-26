@@ -10,6 +10,7 @@ final class HotkeyMonitor {
         case released
         case escape
         case handsFreeToggle
+        case cancelledByChord
     }
 
     var onEvent: ((Event) -> Void)?
@@ -20,6 +21,7 @@ final class HotkeyMonitor {
     private var eventTap: CFMachPort?
     private var runLoopSource: CFRunLoopSource?
     private var keyIsDown = false
+    private var chordLatched = false
     private var consumedSpaceChord = false
 
     var isRunning: Bool { eventTap != nil }
@@ -27,6 +29,7 @@ final class HotkeyMonitor {
     func configure(key: HoldKey) {
         if key != self.key {
             keyIsDown = false
+            chordLatched = false
             self.key = key
         }
     }
@@ -69,6 +72,7 @@ final class HotkeyMonitor {
         eventTap = tap
         runLoopSource = source
         keyIsDown = false
+        chordLatched = false
         consumedSpaceChord = false
         CFRunLoopAddSource(CFRunLoopGetMain(), source, .commonModes)
         CGEvent.tapEnable(tap: tap, enable: true)
@@ -86,10 +90,12 @@ final class HotkeyMonitor {
         runLoopSource = nil
         eventTap = nil
         keyIsDown = false
+        chordLatched = false
         consumedSpaceChord = false
     }
 
-    fileprivate func handle(type: CGEventType, event: CGEvent) -> Unmanaged<CGEvent>? {
+    // Internal so `--self-test` can drive the state machine without a tap.
+    func handle(type: CGEventType, event: CGEvent) -> Unmanaged<CGEvent>? {
         let passThrough = Unmanaged.passUnretained(event)
         let keyCode = CGKeyCode(event.getIntegerValueField(.keyboardEventKeycode))
 
@@ -103,7 +109,37 @@ final class HotkeyMonitor {
 
         switch type {
         case .flagsChanged:
-            guard key.isModifier, keyCode == key.keyCode else { return passThrough }
+            if key == .option {
+                if key.keyCodes.contains(keyCode) {
+                    let down = event.flags.contains(.maskAlternate)
+                    if down != keyIsDown {
+                        keyIsDown = down
+                        if down {
+                            if hasOtherHeldModifiers(event.flags) {
+                                chordLatched = true
+                            } else {
+                                chordLatched = false
+                                onEvent?(.pressed)
+                            }
+                        } else {
+                            let wasChord = chordLatched
+                            chordLatched = false
+                            if !wasChord { onEvent?(.released) }
+                        }
+                    }
+                    return passThrough
+                }
+
+                // Any other modifier while an Option key is held makes this
+                // a system shortcut. Pass it through and abandon the hold.
+                if keyIsDown && !chordLatched {
+                    chordLatched = true
+                    onEvent?(.cancelledByChord)
+                }
+                return passThrough
+            }
+
+            guard key.isModifier, key.keyCodes.contains(keyCode) else { return passThrough }
             let down = modifierIsPressed(event.flags)
             if down != keyIsDown {
                 keyIsDown = down
@@ -122,12 +158,21 @@ final class HotkeyMonitor {
                 // Option+Space would also insert a non-breaking space.
                 return nil
             }
+            if key == .option, keyIsDown {
+                if !chordLatched {
+                    chordLatched = true
+                    onEvent?(.cancelledByChord)
+                }
+                // Let the shortcut reach its system or app target unchanged.
+                return passThrough
+            }
+
             if keyCode == 53, captureEscape {
                 let isRepeat = event.getIntegerValueField(.keyboardEventAutorepeat) != 0
                 if !isRepeat { onEvent?(.escape) }
                 return nil
             }
-            if !key.isModifier, keyCode == key.keyCode {
+            if !key.isModifier, key.keyCodes.contains(keyCode) {
                 let isRepeat = event.getIntegerValueField(.keyboardEventAutorepeat) != 0
                 if !isRepeat, !keyIsDown {
                     keyIsDown = true
@@ -144,7 +189,7 @@ final class HotkeyMonitor {
                 consumedSpaceChord = false
                 return nil
             }
-            if !key.isModifier, keyCode == key.keyCode {
+            if !key.isModifier, key.keyCodes.contains(keyCode) {
                 if keyIsDown {
                     keyIsDown = false
                     onEvent?(.released)
@@ -162,7 +207,7 @@ final class HotkeyMonitor {
         switch key {
         case .fn:
             return flags.contains(.maskSecondaryFn)
-        case .rightOption:
+        case .option:
             return flags.contains(.maskAlternate)
         case .rightCommand:
             return flags.contains(.maskCommand)
@@ -171,11 +216,19 @@ final class HotkeyMonitor {
         }
     }
 
+    private func hasOtherHeldModifiers(_ flags: CGEventFlags) -> Bool {
+        let chordModifiers: CGEventFlags = [
+            .maskShift, .maskControl, .maskCommand, .maskSecondaryFn
+        ]
+        return !flags.intersection(chordModifiers).isEmpty
+    }
+
     private func isHandsFreeChord(_ flags: CGEventFlags) -> Bool {
         let relevant = flags.intersection([.maskAlternate, .maskControl, .maskCommand, .maskShift])
         switch handsFreeShortcut {
         case .optionSpace: return relevant == .maskAlternate
         case .controlSpace: return relevant == .maskControl
+        case .controlShiftSpace: return relevant == [.maskControl, .maskShift]
         case .off: return false
         }
     }
