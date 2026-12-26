@@ -51,7 +51,18 @@ Esc 取消；菜单栏图标里也能开始听写、看历史和改设置。
 TXT
 
 rm -f "$DMG"
-hdiutil create -volname "$VOLUME" -srcfolder "$STAGE" -ov -format UDZO "$DMG" >/dev/null
+for attempt in 1 2 3 4 5; do
+  rm -f "$DMG"
+  if hdiutil create -volname "$VOLUME" -srcfolder "$STAGE" -ov -format UDZO "$DMG" >/dev/null; then
+    break
+  fi
+  if (( attempt == 5 )); then
+    echo "hdiutil create failed after 5 attempts" >&2
+    exit 1
+  fi
+  echo "hdiutil create was busy; retrying (attempt $attempt of 5)"
+  sleep $((attempt * 2))
+done
 
 echo "==> Mount-checking disk image"
 MOUNT_DIR="$(mktemp -d /tmp/murmur-dmg.XXXXXX)"
