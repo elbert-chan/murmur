@@ -182,13 +182,17 @@ private struct CurrentEnginePanel: View {
     private var detailText: String {
         switch state.engineState {
         case .ready(_, let backend, let device):
+            let rawBackend = backend ?? ""
             let accelerator: String
-            if let backend, backend.uppercased().hasPrefix("MTL") || device != nil {
+            if rawBackend.uppercased().hasPrefix("MTL") {
                 accelerator = "Metal"
+            } else if rawBackend.isEmpty {
+                accelerator = L("本机")
             } else {
-                accelerator = backend ?? L("本机")
+                accelerator = rawBackend.uppercased()
             }
-            return L("已在本机运行 · {accelerator} · {device}", ["accelerator": accelerator, "device": device ?? "Apple Silicon"])
+            let deviceName = device.flatMap { $0.isEmpty ? nil : $0 } ?? "—"
+            return L("已在本机运行 · {accelerator} · {device}", ["accelerator": accelerator, "device": deviceName])
         case .loading:
             return L("正在把模型载入内存，第一次可能需要几秒。")
         case .failed(let message):
@@ -310,7 +314,6 @@ private struct ModelCard: View {
         switch model.id {
         case "qwen3-0.6b": return "text.bubble.fill"
         case "sensevoice-small": return "bolt.fill"
-        case "qwen3-1.7b": return "sparkles"
         default: return "globe"
         }
     }
@@ -319,7 +322,6 @@ private struct ModelCard: View {
         switch model.id {
         case "qwen3-0.6b": return DS.sageSoft
         case "sensevoice-small": return DS.emberSoft
-        case "qwen3-1.7b": return DS.sidebar
         default: return Color(hex: "#E9E4F0")
         }
     }
@@ -328,7 +330,6 @@ private struct ModelCard: View {
         switch model.id {
         case "qwen3-0.6b": return DS.sageDeep
         case "sensevoice-small": return DS.emberDeep
-        case "qwen3-1.7b": return DS.ink.opacity(0.78)
         default: return Color(hex: "#5B4D78")
         }
     }

@@ -51,6 +51,7 @@ struct SidebarView: View {
                 .fill(DS.line.opacity(0.7))
                 .frame(width: 1)
         }
+        .focusEffectDisabled()
     }
 }
 

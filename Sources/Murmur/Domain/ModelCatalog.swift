@@ -15,6 +15,9 @@ struct CatalogModel: Identifiable, Hashable {
     let sizeBytes: Int64
     let family: String
     let parameters: String
+    /// Whether transcribe.cpp exposes a runtime ITN (inverse text
+    /// normalization) capability for this family.
+    let supportsITN: Bool
 
     var sizeText: String { ModelCatalog.formatBytes(sizeBytes) }
 }
@@ -49,7 +52,23 @@ enum ModelCatalog {
             sha256: "f081b2d5e23bd669d92cc331d722a8a0681943b8e6f34b48996fd5c319b5acd8",
             sizeBytes: 850_423_456,
             family: "qwen3",
-            parameters: "782M"
+            parameters: "782M",
+            supportsITN: false
+        ),
+        CatalogModel(
+            id: "fun-asr-mlt-nano",
+            name: "Fun-ASR-MLT-Nano",
+            tagline: L("多语新选"),
+            summary: L("覆盖 31 种语言；普通话、粤语、日语和韩语表现突出，适合需要多语切换时使用。"),
+            badge: L("31 种语言"),
+            filename: "Fun-ASR-MLT-Nano-2512-Q8_0.gguf",
+            repository: "handy-computer/Fun-ASR-MLT-Nano-2512-gguf",
+            revision: "08f28dadd984030331802b2f9fbd9ecac97bf834",
+            sha256: "419d350b220d5a1d398740ec1511c8ea751517f2157043a73a399b76b60f21e4",
+            sizeBytes: 891_271_392,
+            family: "funasr",
+            parameters: "830M",
+            supportsITN: true
         ),
         CatalogModel(
             id: "sensevoice-small",
@@ -63,21 +82,8 @@ enum ModelCatalog {
             sha256: "6c759ee4c9748c9b3f7a5a60ca74f0f7e685fb9d45d1378fce7cfd62f59adf29",
             sizeBytes: 252_684_608,
             family: "sensevoice",
-            parameters: "234M"
-        ),
-        CatalogModel(
-            id: "qwen3-1.7b",
-            name: "Qwen3-ASR 1.7B",
-            tagline: L("高精度之选"),
-            summary: L("更擅长长句、口音和复杂术语。需要更多内存，转写稍慢一点。"),
-            badge: nil,
-            filename: "Qwen3-ASR-1.7B-Q8_0.gguf",
-            repository: "handy-computer/Qwen3-ASR-1.7B-gguf",
-            revision: "92282af1610a2db19d66f2bef1e260f5deca782d",
-            sha256: "9a0d81792dfea2d5f278b8a63deb3ea6e02139ce42c2301f32ea19c4f77526b7",
-            sizeBytes: 2_185_030_624,
-            family: "qwen3",
-            parameters: "2.0B"
+            parameters: "234M",
+            supportsITN: true
         ),
         CatalogModel(
             id: "whisper-large-v3-turbo",
@@ -91,7 +97,8 @@ enum ModelCatalog {
             sha256: "b2e30cc286bc9f3aba4db9099fc7403543497c05ce7100d0d83091ddfd25a183",
             sizeBytes: 886_381_760,
             family: "whisper",
-            parameters: "809M"
+            parameters: "809M",
+            supportsITN: false
         ),
     ]
     }

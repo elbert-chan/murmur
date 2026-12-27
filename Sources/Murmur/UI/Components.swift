@@ -72,6 +72,7 @@ struct Keycap: View {
     }
 
     private var width: CGFloat {
+        if glyph.contains(" ") { return size * 2.15 }
         if glyph.count > 1 { return size * 1.42 }
         return size
     }
@@ -104,6 +105,7 @@ struct Keycap: View {
             Text(glyph)
                 .font(.system(size: fontSize, weight: .semibold, design: .rounded))
                 .foregroundStyle(foreground)
+                .lineLimit(1)
                 .minimumScaleFactor(0.7)
                 .padding(.horizontal, 4)
         }

@@ -24,7 +24,7 @@ struct OverviewView: View {
                 header
                 HeroCard(setupReady: setupReady)
                 permissionsSection
-                handsFreeHint
+                dictationModes
                 privacyFootnote
             }
             .padding(.horizontal, 42)
@@ -66,23 +66,38 @@ struct OverviewView: View {
     }
 
     @ViewBuilder
-    private var handsFreeHint: some View {
+    private var dictationModes: some View {
         if let shortcut = state.settings.handsFreeShortcut.hint {
-            HStack(spacing: 8) {
-                Image(systemName: "keyboard")
-                    .font(.system(size: 11, weight: .semibold))
-                Text(L("不想一直按住？按 {shortcut} 开始连续听写，再按一次结束；Esc 取消。", ["shortcut": shortcut]))
-                    .font(DS.text(12))
-                Spacer(minLength: 4)
-                Button(L("更改")) {
-                    state.selectedTab = .preferences
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(alignment: .firstTextBaseline) {
+                    Text(L("快捷键设置"))
+                        .font(DS.text(13, .semibold))
+                        .foregroundStyle(DS.muted)
+                    Spacer()
+                    Button(L("更改")) {
+                        state.selectedTab = .preferences
+                    }
+                    .buttonStyle(.plain)
+                    .font(DS.text(11.5, .semibold))
+                    .foregroundStyle(DS.sageDeep)
                 }
-                .buttonStyle(.plain)
-                .font(DS.text(11.5, .semibold))
-                .foregroundStyle(DS.sageDeep)
+                .padding(.horizontal, 4)
+
+                HStack(alignment: .top, spacing: 12) {
+                    DictationModeCard(
+                        title: L("按住说话"),
+                        detail: L("按住 {key} 说话，松开完成", ["key": state.currentKeyGlyph]),
+                        glyph: state.currentKeyGlyph,
+                        isDefault: state.settings.holdKey == AppSettings.defaultHoldKey
+                    )
+                    DictationModeCard(
+                        title: L("免按住"),
+                        detail: L("按 {shortcut} 开始，再按一次结束", ["shortcut": shortcut]),
+                        glyph: shortcut,
+                        isDefault: state.settings.handsFreeShortcut == AppSettings.defaultHandsFreeShortcut
+                    )
+                }
             }
-            .foregroundStyle(DS.muted)
-            .padding(.horizontal, 4)
         }
     }
 
@@ -190,7 +205,7 @@ private struct HeroCard: View {
         if state.permissions.accessibility != .granted { missing.append(L("辅助功能")) }
         if !state.activeModelInstalled { missing.append(L("本地模型")) }
         if missing.isEmpty { return nil }
-        return L("还差一步：{items}", ["items": missing.joined(separator: L("、"))])
+        return L("还缺少：{items}", ["items": missing.joined(separator: L("、"))])
     }
 
     private func primaryAction() {
@@ -424,6 +439,40 @@ private struct HeroArtView: View {
 }
 
 // MARK: - Permissions
+
+private struct DictationModeCard: View {
+    let title: String
+    let detail: String
+    let glyph: String
+    let isDefault: Bool
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Keycap(glyph: glyph, size: 32, theme: .light)
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 6) {
+                    Text(title)
+                        .font(DS.text(13.5, .semibold))
+                        .foregroundStyle(DS.ink)
+                    if isDefault {
+                        Pill(text: L("默认"), kind: .outline)
+                    }
+                }
+                Text(detail)
+                    .font(DS.text(11.5))
+                    .foregroundStyle(DS.muted)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 11)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .panel(cornerRadius: 16)
+        .accessibilityElement(children: .combine)
+    }
+}
 
 private struct PermissionCard: View {
     enum Kind { case microphone, accessibility }

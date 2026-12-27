@@ -31,7 +31,7 @@ For the disk image:
 ./scripts/make_dmg.sh   # writes dist/Murmur-<version>-universal.dmg
 ```
 
-`make_dmg.sh` verifies the signature, runs the self-test again, adds an Applications shortcut and a bilingual `Read Me.txt`, then mount-checks the image.
+`make_dmg.sh` verifies the signature, runs the self-test again, adds an Applications shortcut and a bilingual `Read Me.txt`, then mount-checks the image. If `hdiutil create` fails transiently it retries up to five times with increasing delays.
 
 `Package.swift` exists so `swift build` can type-check/compile the Swift sources directly during development. It does not bundle the helper, resources, app icon, or `.lproj` tables; use `scripts/build.sh` for a runnable app.
 
@@ -52,6 +52,7 @@ arch -x86_64 dist/Murmur.app/Contents/MacOS/Murmur --self-test
 Apple silicon runs the helper with Metal; Intel runs it with the CPU backend.
 
 Version is defined once in `Resources/Info.plist` (`CFBundleShortVersionString` / `CFBundleVersion`). `scripts/make_dmg.sh`, the release workflow, and the UI read it from there. Do not hard-code a version in Swift or the build scripts.
+When the binary runs outside an app bundle (for example from `swift build`), `AppPaths.version` falls back to `dev`.
 
 ## Running and data isolation
 
@@ -68,6 +69,9 @@ For tests, avoid touching those. Supported environment overrides:
 | `MURMUR_DEFAULTS_SUITE` | Alternate UserDefaults suite |
 | `MURMUR_QA=1` | Enable the isolated QA command channel |
 | `MURMUR_QA_SESSION` | Only accept QA commands carrying this session string |
+| `MURMUR_QA_LID_CLOSED` | QA only: `1` makes `AudioDevices.hasOnlineBuiltInDisplay()` return false, exercising the closed-lid microphone path |
+| `NODE_BINARY` | Build only: host Node.js binary (22+) to stage; defaults to `node` on PATH |
+| `MURMUR_OTHER_NODE` | Build only: path to the Node binary for the non-host architecture instead of downloading it |
 
 Built-in checks:
 
@@ -75,7 +79,7 @@ Built-in checks:
 dist/Murmur.app/Contents/MacOS/Murmur --self-test
 ```
 
-The self-test covers text cleanup, the Chinese number writing standard (including an 80-case benchmark and adversarial edge cases), model catalog invariants, settings migration, history persistence, RMS, key codes, bundle resources, and the localization layer (language resolution, locale-aware defaults, and string-table lookup). It does not require microphone permission or downloaded models (the bundle-resource checks use the app bundle).
+The self-test covers text cleanup, the Chinese number writing standard (including an 80-case benchmark and adversarial edge cases), model catalog invariants and ITN capability/policy, settings migration, history persistence, RMS, key codes, bundle resources, and the localization layer (language resolution, locale-aware defaults, and string-table lookup). It does not require microphone permission or downloaded models (the bundle-resource checks use the app bundle).
 
 ## Localization
 
@@ -108,7 +112,7 @@ Rules:
 - Do not branch on `Locale.current` at call sites. Use `L10n.language` / `L10n.locale` and the model-catalog helpers below.
 - The language setting takes effect without a restart. Editing a `.strings` file requires a rebuild.
 
-English and Simplified Chinese are the supported pair for 0.2.0. Adding a third language would also mean extending `AppLanguage`, `ResolvedAppLanguage`, and `L10n` (which currently loads only the English table), adding a translated `<locale>.lproj`, declaring it in `CFBundleLocalizations`, staging it in `scripts/build.sh`, and defining its model defaults.
+English and Simplified Chinese are the supported pair. Adding a third language would also mean extending `AppLanguage`, `ResolvedAppLanguage`, and `L10n` (which currently loads only the English table), adding a translated `<locale>.lproj`, declaring it in `CFBundleLocalizations`, staging it in `scripts/build.sh`, and defining its model defaults.
 
 ### Language-aware defaults and tests
 
@@ -125,16 +129,14 @@ First-launch defaults follow the system language:
 
 `AppDelegate` creates `QAController` only when `MURMUR_QA=1`. It listens for distributed notifications on `com.cyy.murmur.qa` and accepts a dictionary including `action` and optional `session`.
 
-Supported actions include:
+Supported actions:
 
-- `openOnboarding step=N`, `setStep step=N`, `finishOnboarding`
-- `openMain tab=overview|models|history|preferences`, `setTab ...`, `closeMain`
-- `hud value=listening|transcribing|success|failure|copied|info|hide`
-- `snapshot target=main|hud|onboarding path=/abs/file.png`
-- `dumpState path=/abs/state.json`
-- `transcribeFixture path=... language=... output=...`
-- `insertText text=... output=...`
-- `selectModel id=...`, `downloadModel id=...`, `reloadModel`, `quit`
+- Onboarding: `openOnboarding step=N`, `setStep step=N`, `pickOnboardingModel id=...`, `finishOnboarding`
+- Windows and language: `openMain tab=overview|models|history|preferences`, `setTab ...`, `closeMain`, `setUILanguage value=system|en|zh-Hans`
+- HUD and state: `hud value=listening|transcribing|success|failure|copied|info|hide`, `toast text=...`, `snapshot target=main|hud|onboarding path=/abs/file.png`, `dumpState path=/abs/state.json`
+- Microphone and recording: `setMicrophone value=<uid or empty>`, `beginRecording`, `finishRecording`, `cancelDictation`
+- Models: `selectModel id=...`, `downloadModel id=...`, `reloadModel`, `quit`
+- Fixtures: `transcribeFixture path=... language=... output=...`, `insertText text=... output=...`
 
 Run QA with a separate support directory and defaults suite, and do not point it at your real history or model downloads. Always use absolute paths. QA snapshots and HUD copy use the current interface language; switch languages in Settings and capture the same state in both.
 
@@ -155,7 +157,7 @@ Never insert test text into an editor containing an unsent user draft. Use TextE
 
 ## Code conventions
 
-- `AppState` is the only `@MainActor` coordinator for dictation, model, history, and window state.
+- `AppState` is the central `@MainActor` coordinator for dictation, model, history, and window state. `AppDelegate`, `WindowCoordinator`, `HUDController`, `QAController`, and `ModelStore` are also `@MainActor`.
 - UI views use `@EnvironmentObject var state: AppState`. Local view state uses `@StateObject` with `ViewState` (this toolchain lacks the SwiftUI macro plugin needed for `@State`).
 - No storyboards or Xcode project; resources are assembled by the scripts.
 - `TextInserter` sends synthetic paste key events to the system; always check focus first and never send them to untrusted targets.
@@ -176,7 +178,8 @@ It:
 2. runs `./scripts/build.sh` and `./scripts/make_dmg.sh` (both run the self-test; `make_dmg.sh` also verifies the signature and mount-checks the image);
 3. reads `CFBundleShortVersionString` from `Resources/Info.plist` and derives `TAG=v<version>`;
 4. uploads `dist/Murmur-<version>-universal.dmg` with `--clobber` when the release exists, or creates the release with `--latest` when it does not, using the GitHub CLI and the workflow token;
-5. uses the top `## [version]` section of `CHANGELOG.md` as the release notes.
+5. uses the top `## [version]` section of `CHANGELOG.md` as the release notes;
+6. deletes the superseded `v0.2.2`, `v0.2.3`, and `v0.2.4` releases when present (the list is hard-coded).
 
 The tag is derived from `Info.plist`, not from the pushed ref, so tag the commit `v<version>` with the same version. A manual run publishes the current version from the selected branch. There is no pull-request CI: run `./scripts/build.sh` locally before pushing. The workflow does not notarize the app; releases are ad-hoc signed.
 

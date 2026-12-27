@@ -423,13 +423,14 @@
       <span class="brand-bars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
       <span>Murmur</span>
     </div>
-    <div class="stamp">Design archive · 燃点 Heat · 0.2.0</div>
+    <div class="stamp">Design archive · 燃点 Heat · 0.2.0 迭代样张</div>
   </div>
 
   <header class="hero">
-    <div class="eyebrow">HUD / 聆听声纹 / 01 燃点 Heat / 0.2.0 最终色阶</div>
+    <div class="eyebrow">HUD / 聆听声纹 / 01 燃点 Heat / 0.2.0 色阶迭代样张</div>
     <h1>灰绿，暖橙，<br>再到鲜橙。</h1>
-    <p class="lede">同一个声音、同样的高度与滚动，只改色阶与透明度。左边是迭代前的声纹（灰绿 + 亮橙），右边是 Murmur 0.2.0 采用的最终色阶——<strong>音量从小到大会依次经过 灰绿 → 暖橙 → 鲜橙：越说越暖，越响越鲜亮</strong>。</p>
+    <p class="lede">同一个声音、同样的高度与滚动，只改色阶与透明度。左边是迭代前的声纹（灰绿 + 亮橙），右边是 0.2.0 迭代中选定的色阶方向——<strong>音量从小到大会依次经过 灰绿 → 暖橙 → 鲜橙：越说越暖，越响越鲜亮</strong>。</p>
+    <p class="lede"><strong>注：</strong>本页保留迭代中期的预览参数（静音色 <code>#AFC4B4</code>、透明度 0.62 起）；正式实现后来加入了噪声门控自动增益，静音色改为 <code>#96B3A1</code>、基线 4.4 pt、最低不透明度 0.76。当前数值见 <code>docs/ARCHITECTURE.md</code>。</p>
 
     <div class="ramp" aria-label="音量与颜色的关系">
       <span class="swatch"><i style="background:#AFC4B4"></i><span><b>安静 · 灰绿</b><em>#AFC4B4 · opacity 0.62</em></span></span>
@@ -440,8 +441,8 @@
     </div>
     <div class="headline-notes">
       <span><span class="live-dot"></span><b>实时动画</b>：自动循环一段说话与停顿</span>
-      <span><b>高度与滚动</b>：保持不变</span>
-      <span><b>只改</b>：颜色 · 透明度</span>
+      <span><b>高度与滚动</b>：本页保持不变</span>
+      <span><b>本页只比较</b>：颜色 · 透明度</span>
     </div>
   </header>
 
@@ -459,8 +460,8 @@
 
     <article class="card compare chosen">
       <div class="card-top">
-        <div class="card-id"><span class="idx">AFTER</span><span class="fam">燃点 Heat · 0.2.0 最终色阶</span></div>
-        <span class="badge after">已采用 · 0.2.0</span>
+        <div class="card-id"><span class="idx">AFTER</span><span class="fam">燃点 Heat · 0.2.0 色阶迭代样张</span></div>
+        <span class="badge after">已采用方向 · 0.2.0</span>
       </div>
       <h2>灰绿 → 暖橙 → 鲜橙</h2>
       <p class="desc">安静是灰绿，中等音量是暖橙，大声变成鲜橙；音量越大越暖、越鲜亮，同时变得更不透明。</p>
@@ -469,7 +470,7 @@
     </article>
   </section>
 
-  <p class="footnote">独立设计档案 · 左边复现迭代前（0.1.0）的色阶；右边是 Murmur 0.2.0 采用的 灰绿 → 暖橙 → 鲜橙 色阶。<br>切到「一直响亮 / 安静」可以看同一音量下的差别；切到「实际大小」可以看 260 × 30 pt 的真实观感。</p>
+  <p class="footnote">独立设计档案 · 左边复现迭代前（0.1.0）的色阶；右边是 0.2.0 迭代中选定的 灰绿 → 暖橙 → 鲜橙 色阶方向（预览尚未包含后续的噪声门控与自动增益）。<br>切到「一直响亮 / 安静」可以看同一音量下的差别；切到「实际大小」可以看 260 × 30 pt 的真实观感。</p>
 </main>
 
 <div class="controls" role="group" aria-label="预览控制">

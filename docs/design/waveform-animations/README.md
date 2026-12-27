@@ -12,7 +12,7 @@ open docs/design/waveform-animations/index.html
 
 ![五款聆听声纹预览](preview.png)
 
-0.2.0 的最终色阶做了改前/改后并排动画：[heat-palette-preview.html](heat-palette-preview.html)
+0.2.0 迭代中的色阶改前/改后并排样张：[heat-palette-preview.html](heat-palette-preview.html)
 （同一段模拟声音；可切底色、声音强弱、2× / 实际大小、速度）。
 
 每款只占 **260 × 30 pt** 透明声纹丝，没有文字、底色或计时。页面会循环同一段
@@ -28,9 +28,14 @@ open docs/design/waveform-animations/index.html
 | 05 | **余温** Afterglow | 声音落下后，橙色还停留一会儿再慢慢退去；能看见刚刚说过的话留下的热量。 |
 
 五款共同点：颜色是**音量**的结果，不是位置的结果。01 燃点在 0.2.0 中按音量分三段：
-低音量 `#AFC4B4` 灰绿 → 中等音量 `#E2874C` 暖橙 → 大音量 `#F66B1F` 鲜橙，并且透明度从 0.62 升到 1.0。
+低音量 `#96B3A1` 灰绿 → 中等音量 `#E2874C` 暖橙 → 大音量 `#F66B1F` 鲜橙。
 旧版的问题正是「左边永远灰、右边永远橙」与音量无关，所以看起来不随声音变化。
 
-正式 HUD 的实现与样张保持一致：高度 `3.5 + level^0.90 × 25`；颜色以 `smoothstep(0.12, 0.48, level)`
-从灰绿推向暖橙，再以 `smoothstep(0.56, 0.90, level)` 推向鲜橙；透明度由 `0.62 + 0.38 × smoothstep(0.06, 0.78, level)`
-驱动；同时把电平范围从 -55…-20 dB 扩到 -55…-12 dB，避免正常说话就饱和，并略微缩短 attack/release（45 ms / 130 ms）让音量变化更跟手。
+HTML 样张保留的是选定当时的预览参数（包括当时的静音色与透明度），不包含后续加入的噪声门控与自动增益；
+正式实现以 `Sources/Murmur/UI/HUDView.swift` 和 [架构文档](../../ARCHITECTURE.md) 为准：
+
+- 噪声门控自动增益：取当前一组与前一组共 56 根电平中的第三低值作为底噪，门限 = 底噪 + 0.04（最低 0.05，归一化电平），
+  再把门限以上的部分按最近峰值归一化，并在归一化值上叠加按有声程度缩放的涟漪；
+- 高度 `4.4 + normalized × 24.1 pt`（最高 28.5 pt）；透明度 `0.76 + 0.24 × smoothstep(0.05, 0.80, normalized)`；
+- 颜色以 `smoothstep(0.12, 0.48, normalized)` 从灰绿推向暖橙，再以 `smoothstep(0.56, 0.90, normalized)` 推向鲜橙；
+- 电平范围 -55…-12 dB，45 ms attack / 130 ms release，每 80 ms 更新一组，28 根柱扫过约 2.24 秒。

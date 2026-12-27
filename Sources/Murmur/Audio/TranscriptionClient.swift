@@ -126,7 +126,7 @@ final class TranscriptionClient {
         return message
     }
 
-    func transcribe(samples: [Float], language: String) async throws -> HelperMessage {
+    func transcribe(samples: [Float], language: String, itn: String? = nil) async throws -> HelperMessage {
         try ensureStarted()
 
         let pcmData = samples.withUnsafeBufferPointer { buffer in
@@ -139,8 +139,10 @@ final class TranscriptionClient {
             if activeTranscriptionID == id { activeTranscriptionID = nil }
         }
 
+        var payload: [String: Any] = ["cmd": "transcribe", "pcm": base64, "language": language]
+        if let itn { payload["itn"] = itn }
         let message = try await request(
-            payload: ["cmd": "transcribe", "pcm": base64, "language": language],
+            payload: payload,
             timeout: 150,
             explicitID: id
         )

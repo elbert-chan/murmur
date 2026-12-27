@@ -346,7 +346,7 @@ struct OnboardingView: View {
                     ReadyTip(symbol: "hand.tap", text: L("按 {shortcut} 可以开始免按住听写，再按一次结束；两种方式随时可用。", ["shortcut": handsFreeTitle]))
                 }
                 ReadyTip(symbol: "doc.on.clipboard", text: L("如果原窗口不在前台，文字会留在剪贴板里，按 ⌘V 也可以粘贴。"))
-                ReadyTip(symbol: "escape", text: L("按住 Esc 可以随时取消。正在说的内容不会被写入。"))
+                ReadyTip(symbol: "escape", text: L("按 Esc 可以随时取消。正在说的内容不会被写入。"))
             }
             .padding(.top, 2)
         }

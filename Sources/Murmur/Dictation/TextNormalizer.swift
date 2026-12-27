@@ -36,13 +36,14 @@ enum TextNormalizer {
         return text
     }
 
-    /// Authoritative transcript cleanup for the finished utterance. Spoken
-    /// numerals become Arabic digits once, after the model finishes the
-    /// complete clip; nothing is shown or inserted before this pass.
-    static func cleanFinal(_ raw: String) -> String {
+    /// Authoritative transcript cleanup for the finished utterance. When
+    /// `normalizeNumbers` is on, spoken numerals become Arabic digits after the
+    /// model finishes the complete clip; nothing is shown or inserted before
+    /// this pass. Models that already applied their own ITN skip that pass.
+    static func cleanFinal(_ raw: String, normalizeNumbers: Bool = true) -> String {
         let cleaned = clean(raw)
         guard !cleaned.isEmpty else { return "" }
-        return NumberNormalizer.normalize(cleaned)
+        return normalizeNumbers ? NumberNormalizer.normalize(cleaned) : cleaned
     }
 
     private static func nsRange(_ string: String) -> NSRange {

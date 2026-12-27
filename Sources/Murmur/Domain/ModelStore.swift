@@ -53,21 +53,31 @@ final class ModelStore: ObservableObject {
         return total
     }
 
-    /// The Nemotron live-draft model was removed from the catalog in 0.2.0.
-    /// On upgrade, delete its leftover GGUF and partial download files so the
-    /// retired feature does not leave ~716 MB orphaned in Application Support.
+    /// The Nemotron live-draft model was removed in 0.2.0, and the 2.19 GB
+    /// Qwen3-ASR 1.7B was removed when the catalog was capped at 2 GB. On
+    /// upgrade, delete their leftover GGUFs, assembly files and partial
+    /// downloads so retired models do not stay orphaned in Application Support.
     /// Returns bytes freed, or nil when there was nothing to clean.
     @discardableResult
-    func removeRetiredLiveDraftArtifacts() -> Int64? {
+    func removeRetiredModelArtifacts() -> Int64? {
+        let retiredFilenames = [
+            "nemotron-3.5-asr-streaming-0.6b-Q8_0.gguf",
+            "Qwen3-ASR-1.7B-Q8_0.gguf",
+        ]
         let base = AppPaths.modelsDirectory
-        let filename = "nemotron-3.5-asr-streaming-0.6b-Q8_0.gguf"
-        var names = [filename, filename + ".assembling"]
-        for index in 0..<8 { names.append(filename + ".part\(index)") }
+        guard let items = try? fileManager.contentsOfDirectory(
+            at: base,
+            includingPropertiesForKeys: nil,
+            options: [.skipsHiddenFiles]
+        ) else { return nil }
         var freed: Int64 = 0
         var removedAny = false
-        for name in names {
-            let url = base.appendingPathComponent(name)
-            guard fileManager.fileExists(atPath: url.path) else { continue }
+        for url in items {
+            let name = url.lastPathComponent
+            let isRetired = retiredFilenames.contains { filename in
+                name == filename || name.hasPrefix(filename + ".")
+            }
+            guard isRetired else { continue }
             freed += Self.fileSize(at: url)
             try? fileManager.removeItem(at: url)
             removedAny = true

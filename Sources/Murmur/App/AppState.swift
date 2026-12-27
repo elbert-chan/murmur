@@ -148,8 +148,8 @@ final class AppState: ObservableObject {
         if settings.preloadModel, activeModelInstalled {
             Task { await loadActiveModelIfNeeded() }
         }
-        if let freed = models.removeRetiredLiveDraftArtifacts() {
-            showToast(L("已清理旧版实时草稿模型，释放 {size}。", ["size": ModelCatalog.formatBytes(freed)]), style: .info)
+        if let freed = models.removeRetiredModelArtifacts(), freed > 0 {
+            showToast(L("已清理旧模型文件，释放 {size}。", ["size": ModelCatalog.formatBytes(freed)]), style: .info)
         }
 
         if !settings.hasCompletedOnboarding {
@@ -662,13 +662,16 @@ final class AppState: ObservableObject {
                 throw MurmurError.helperFailed(engineState.failureMessage ?? L("模型没有准备好，请再试一次。"))
             }
 
+            let itn = settings.itnParameter(for: model)
+            let normalizeNumbersLocally = settings.shouldUseLocalNumberNormalizer(for: model)
             let message = try await transcriber.transcribe(
                 samples: samples,
-                language: settings.languageCode
+                language: settings.languageCode,
+                itn: itn
             )
             guard pendingTranscription?.token == token else { return }
 
-            let text = TextNormalizer.cleanFinal(message.text ?? "")
+            let text = TextNormalizer.cleanFinal(message.text ?? "", normalizeNumbers: normalizeNumbersLocally)
             guard !text.isEmpty else {
                 completeFailure(
                     token: token,
@@ -695,9 +698,8 @@ final class AppState: ObservableObject {
                                    duration: TimeInterval,
                                    pending: PendingTranscription,
                                    detectedLanguage: String) {
-        // Spoken numerals become Arabic digits once, before insertion and
-        // history. normalize is idempotent.
-        let text = NumberNormalizer.normalize(rawText)
+        // cleanFinal already applied the one-time spoken-number normalization.
+        let text = rawText
         let method = TextInserter.insert(
             text: text,
             autoPaste: settings.autoPaste,

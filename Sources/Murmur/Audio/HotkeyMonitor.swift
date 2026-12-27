@@ -16,8 +16,8 @@ final class HotkeyMonitor {
     var onEvent: ((Event) -> Void)?
     var captureEscape = false
 
-    private(set) var key: HoldKey = .fn
-    private(set) var handsFreeShortcut: HandsFreeShortcut = .optionSpace
+    private(set) var key: HoldKey = AppSettings.defaultHoldKey
+    private(set) var handsFreeShortcut: HandsFreeShortcut = AppSettings.defaultHandsFreeShortcut
     private var eventTap: CFMachPort?
     private var runLoopSource: CFRunLoopSource?
     private var keyIsDown = false

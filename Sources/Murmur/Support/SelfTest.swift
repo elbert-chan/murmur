@@ -215,8 +215,47 @@ enum SelfTestRunner {
         check(models.allSatisfy { ModelCatalog.downloadURL(for: $0, mirror: false).host == "huggingface.co" }, "Primary URLs are built correctly")
         check(ModelCatalog.model(for: ModelCatalog.defaultModelID)?.id == "qwen3-0.6b", "Chinese-language default model is Qwen3-ASR 0.6B")
         check(ModelCatalog.all.first(where: { $0.id == "qwen3-0.6b" })?.sizeBytes == 850_423_456, "Qwen3 size matches pi-voice catalog")
-        check(ModelCatalog.model(for: "nemotron-3.5-streaming-0.6b") == nil && ModelCatalog.all.count == 4,
-              "The retired live draft model is no longer offered")
+        let modelLimit: Int64 = 2 * 1024 * 1024 * 1024
+        check(ModelCatalog.model(for: "nemotron-3.5-streaming-0.6b") == nil
+              && ModelCatalog.model(for: "qwen3-1.7b") == nil
+              && ModelCatalog.all.count == 4
+              && ModelCatalog.all.allSatisfy { $0.sizeBytes <= modelLimit },
+              "The catalog excludes retired models and anything over 2 GB")
+        let funASR = ModelCatalog.model(for: "fun-asr-mlt-nano")
+        let qwen06 = ModelCatalog.model(for: "qwen3-0.6b")
+        check(funASR?.sizeBytes == 891_271_392
+              && funASR?.sha256 == "419d350b220d5a1d398740ec1511c8ea751517f2157043a73a399b76b60f21e4"
+              && funASR?.supportsITN == true
+              && ModelCatalog.model(for: "sensevoice-small")?.supportsITN == true
+              && qwen06?.supportsITN == false,
+              "Fun-ASR-MLT-Nano is pinned and model ITN capabilities are declared")
+        if let funASR, let qwen06 {
+            var itnSettings = AppSettings()
+            let defaultPolicy = itnSettings.numberNormalizationMode == .alwaysOn
+            let funModelITN = itnSettings.effectiveModelITN(for: funASR)
+            let funItnParameter = itnSettings.itnParameter(for: funASR)
+            let funDefaultLocal = itnSettings.shouldUseLocalNumberNormalizer(for: funASR)
+            let qwenDefaultLocal = itnSettings.shouldUseLocalNumberNormalizer(for: qwen06)
+            let qwenItnParameter = itnSettings.itnParameter(for: qwen06)
+            itnSettings.numberNormalizationMode = .automatic
+            let funAutomaticLocal = itnSettings.shouldUseLocalNumberNormalizer(for: funASR)
+            let qwenAutomaticLocal = itnSettings.shouldUseLocalNumberNormalizer(for: qwen06)
+            itnSettings.useModelITN = false
+            let funOffLocal = itnSettings.shouldUseLocalNumberNormalizer(for: funASR)
+            let funOffParameter = itnSettings.itnParameter(for: funASR)
+            itnSettings.numberNormalizationMode = .alwaysOff
+            let suppressedLocal = itnSettings.shouldUseLocalNumberNormalizer(for: funASR)
+            let rawNumbers = TextNormalizer.cleanFinal("他们班有二十五个人。", normalizeNumbers: false)
+            let convertedNumbers = TextNormalizer.cleanFinal("他们班有二十五个人。")
+            check(defaultPolicy && funModelITN && funItnParameter == "on"
+                  && funDefaultLocal && qwenDefaultLocal && qwenItnParameter == nil
+                  && !funAutomaticLocal && qwenAutomaticLocal && funOffLocal
+                  && funOffParameter == "off" && !suppressedLocal
+                  && rawNumbers == "他们班有二十五个人。" && convertedNumbers == "他们班有25个人。",
+                  "Model ITN and Murmur number normalization follow the selected policy")
+        } else {
+            check(false, "Model ITN and Murmur number normalization follow the selected policy")
+        }
 
         // Settings persistence / backwards compatible decoding
         var settings = AppSettings()
@@ -225,24 +264,34 @@ enum SelfTestRunner {
         settings.autoPaste = false
         settings.restoreClipboard = false
         settings.activeModelID = "sensevoice-small"
+        settings.numberNormalizationMode = .automatic
         if let data = try? JSONEncoder().encode(settings),
            let decoded = try? JSONDecoder().decode(AppSettings.self, from: data) {
             check(decoded == settings, "AppSettings round-trips through JSON")
         } else {
             check(false, "AppSettings round-trips through JSON")
         }
-        let legacy = Data("{\"autoPaste\":false}".utf8)
+        let legacy = Data("{\"autoPaste\":false,\"numberNormalizationMode\":\"automatic\"}".utf8)
         if let decoded = try? JSONDecoder().decode(AppSettings.self, from: legacy) {
-            check(decoded.autoPaste == false && decoded.holdKey == .fn && decoded.activeModelID == "qwen3-0.6b",
+            check(decoded.autoPaste == false && decoded.holdKey == .option
+                  && decoded.handsFreeShortcut == .controlShiftSpace
+                  && decoded.activeModelID == "qwen3-0.6b"
+                  && decoded.numberNormalizationMode == .alwaysOn
+                  && decoded.settingsSchemaVersion == 2,
                   "Older settings files gain new defaults")
         } else {
             check(false, "Older settings files gain new defaults")
         }
-        let legacyLive = Data("{\"autoPaste\":false,\"liveTyping\":true}".utf8)
-        if let decoded = try? JSONDecoder().decode(AppSettings.self, from: legacyLive) {
-            check(decoded.autoPaste == false, "Settings from an earlier live-draft build decode after the feature removal")
+        let legacyLive = Data("{\"autoPaste\":false,\"liveTyping\":true,\"activeModelID\":\"qwen3-1.7b\",\"uiLanguage\":\"zh-Hans\"}".utf8)
+        let legacyEnglish = Data("{\"activeModelID\":\"qwen3-1.7b\",\"uiLanguage\":\"en\"}".utf8)
+        if let decoded = try? JSONDecoder().decode(AppSettings.self, from: legacyLive),
+           let decodedEnglish = try? JSONDecoder().decode(AppSettings.self, from: legacyEnglish) {
+            check(decoded.autoPaste == false && decoded.activeModelID == "qwen3-0.6b"
+                  && decodedEnglish.activeModelID == "whisper-large-v3-turbo"
+                  && decoded.numberNormalizationMode == .alwaysOn,
+                  "Settings from earlier builds migrate off removed models")
         } else {
-            check(false, "Settings from an earlier live-draft build decode after the feature removal")
+            check(false, "Settings from earlier builds migrate off removed models")
         }
 
         // History store round-trip in a temporary directory
@@ -337,6 +386,7 @@ enum SelfTestRunner {
         check(hotkeyEvents.isEmpty, "A modifier-first Option chord stays silent through release")
 
         hotkeyEvents.removeAll()
+        hotkey.configure(handsFree: .optionSpace)
         _ = sendHotkey(.flagsChanged, 58, .maskAlternate)
         let optionSpaceDown = makeHotkeyEvent(type: .keyDown, keyCode: 49, flags: .maskAlternate)
         let optionSpaceResult = hotkey.handle(type: .keyDown, event: optionSpaceDown)
@@ -378,6 +428,8 @@ enum SelfTestRunner {
         let systemLanguage = AppLanguage.resolved(.system)
         check(firstLaunch.activeModelID == ModelCatalog.recommendedFinalModelID(for: systemLanguage)
               && firstLaunch.preferMirror == systemLanguage.isChinese
+              && firstLaunch.holdKey == .option
+              && firstLaunch.handsFreeShortcut == .controlShiftSpace
               && firstLaunch.uiLanguage == .system,
               "First-launch settings follow system language")
         L10n.apply(.english, preferredLanguages: ["en-US"])

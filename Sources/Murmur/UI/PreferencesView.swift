@@ -53,6 +53,24 @@ struct PreferencesView: View {
         Binding(get: { state.settings.preferMirror }, set: { state.settings.preferMirror = $0 })
     }
 
+    private var modelITNBinding: Binding<Bool> {
+        Binding(
+            get: { activeModelSupportsITN && state.settings.useModelITN },
+            set: { state.settings.useModelITN = $0 }
+        )
+    }
+
+    private var numberNormalizationBinding: Binding<NumberNormalizationMode> {
+        Binding(
+            get: { state.settings.numberNormalizationMode },
+            set: { state.settings.numberNormalizationMode = $0 }
+        )
+    }
+
+    private var activeModelSupportsITN: Bool {
+        state.activeModel?.supportsITN == true
+    }
+
     private var micDetail: String {
         if let uid = state.settings.microphoneUID {
             if let device = state.microphoneDevices.first(where: { $0.uid == uid }) {
@@ -96,14 +114,14 @@ struct PreferencesView: View {
                 SettingsGroup(title: L("说话方式")) {
                     SettingRow(
                         title: L("按住说话键"),
-                        detail: L("按住开始，松开后转写。Fn 最顺手；如果和系统语音控制冲突，可以换成任意一侧的 Option。按住 Option 时按其它键会放行并取消这次听写；免按住快捷键除外。Esc 随时取消。")
+                        detail: L("按住开始，松开后转写。默认是左 / 右 Option；也可以换成 Fn、右侧 Command 或 F5。按住 Option 时按其它键会放行并取消这次听写；免按住快捷键除外。Esc 随时取消。")
                     ) {
                         HoldKeySelector()
                     }
                     SettingDivider()
                     SettingRow(
                         title: L("免按住快捷键"),
-                        detail: L("按一次开始连续听写，再按一次结束并校正；Esc 取消。可选 ⌥ Space、⌃ Space 或 ⌃⇧ Space；⌃ Space 可能与系统输入法切换冲突。")
+                        detail: L("按一次开始连续听写，再按一次结束并转写；Esc 取消。默认 ⌃⇧ Space；可选 ⌥ Space、⌃ Space 或关闭；⌃ Space 可能与系统输入法切换冲突。")
                     ) {
                         Picker(L("免按住快捷键"), selection: handsFreeBinding) {
                             ForEach(HandsFreeShortcut.allCases) { shortcut in
@@ -157,7 +175,7 @@ struct PreferencesView: View {
                     SettingDivider()
                     SettingRow(
                         title: L("粘贴后恢复剪贴板"),
-                        detail: L("发出去的只有这句话。原来的剪贴板内容会在粘贴完成后放回去。")
+                        detail: L("开启后，Murmur 只会临时把这段文字放进剪贴板：粘贴完成后，如果剪贴板里仍是这段文字，就恢复原来的剪贴板内容。")
                     ) {
                         SettingsToggle(isOn: restoreBinding, disabled: !state.settings.autoPaste)
                             .accessibilityLabel(L("粘贴后恢复剪贴板"))
@@ -169,6 +187,32 @@ struct PreferencesView: View {
                     ) {
                         SettingsToggle(isOn: soundBinding)
                             .accessibilityLabel(L("声音反馈"))
+                    }
+                }
+
+                SettingsGroup(title: L("数字与 ITN")) {
+                    SettingRow(
+                        title: L("使用模型自带的 ITN"),
+                        detail: activeModelSupportsITN
+                            ? L("模型会把口语中的数字、日期、标点整理成书面形式。关闭后由 Murmur 补偿 ITN。")
+                            : L("当前模型不支持 ITN，由 Murmur 补偿 ITN。")
+                    ) {
+                        SettingsToggle(isOn: modelITNBinding, disabled: !activeModelSupportsITN)
+                            .accessibilityLabel(L("使用模型自带的 ITN"))
+                    }
+                    SettingDivider()
+                    SettingRow(
+                        title: L("Murmur 补偿 ITN"),
+                        detail: L("默认始终补偿：模型 ITN 之后，Murmur 再补扫漏掉的数字。自动模式会在模型 ITN 生效时跳过，也可以选择不补偿。")
+                    ) {
+                        Picker(L("Murmur 补偿 ITN"), selection: numberNormalizationBinding) {
+                            ForEach(NumberNormalizationMode.allCases) { mode in
+                                Text(mode.title).tag(mode)
+                            }
+                        }
+                        .labelsHidden()
+                        .pickerStyle(.menu)
+                        .frame(width: 176)
                     }
                 }
 
@@ -206,7 +250,7 @@ struct PreferencesView: View {
                 SettingsGroup(title: L("数据与本机")) {
                     SettingRow(
                         title: L("应用数据"),
-                        detail: L("偏好、历史和模型都在 ~/Library/Application Support/Murmur，不会同步到云端。")
+                        detail: L("模型、历史和日志都在 ~/Library/Application Support/Murmur，不会同步到云端；偏好设置也只保存在本机。")
                     ) {
                         Button(L("打开文件夹")) {
                             state.revealSupportInFinder()

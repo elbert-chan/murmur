@@ -74,7 +74,7 @@ final class AudioRecorder: NSObject, AVCaptureAudioDataOutputSampleBufferDelegat
         let captureQueue = DispatchQueue(label: "com.cyy.murmur.capture", qos: .userInteractive)
         output.setSampleBufferDelegate(self, queue: captureQueue)
         guard session.canAddOutput(output) else {
-            throw MurmurError.microphoneUnavailable(L("无法接入音频输出采集"))
+            throw MurmurError.microphoneUnavailable(L("无法接入音频数据采集"))
         }
         session.addOutput(output)
         session.commitConfiguration()

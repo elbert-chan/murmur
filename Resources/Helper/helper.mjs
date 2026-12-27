@@ -83,6 +83,7 @@ async function handleTranscribe(request) {
   try {
     const options = { signal: activeAbort.signal };
     if (request.language && request.language !== 'auto') options.language = request.language;
+    if (request.itn === 'on' || request.itn === 'off') options.itn = request.itn;
     const result = await model.transcribe(pcm, options);
     send({
       id: request.id,

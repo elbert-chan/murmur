@@ -77,6 +77,22 @@ enum HandsFreeShortcut: String, Codable, CaseIterable, Identifiable {
     var hint: String? { self == .off ? nil : title }
 }
 
+enum NumberNormalizationMode: String, Codable, CaseIterable, Identifiable {
+    case automatic = "automatic"
+    case alwaysOn = "always_on"
+    case alwaysOff = "always_off"
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .automatic: return L("自动")
+        case .alwaysOn: return L("始终补偿（推荐）")
+        case .alwaysOff: return L("不补偿")
+        }
+    }
+}
+
 // MARK: - Languages
 
 struct LanguageOption: Identifiable, Hashable {
@@ -103,10 +119,14 @@ struct LanguageOption: Identifiable, Hashable {
 // MARK: - Settings
 
 struct AppSettings: Codable, Equatable {
+    /// Fresh-install defaults. Saved settings always take precedence.
+    static let defaultHoldKey: HoldKey = .option
+    static let defaultHandsFreeShortcut: HandsFreeShortcut = .controlShiftSpace
+
     var hasCompletedOnboarding = false
     var uiLanguage: AppLanguage = .system
-    var holdKey: HoldKey = .fn
-    var handsFreeShortcut: HandsFreeShortcut = .optionSpace
+    var holdKey: HoldKey = AppSettings.defaultHoldKey
+    var handsFreeShortcut: HandsFreeShortcut = AppSettings.defaultHandsFreeShortcut
     var languageCode = "auto"
     var microphoneUID: String? = nil
     var activeModelID = ModelCatalog.defaultModelID
@@ -116,10 +136,16 @@ struct AppSettings: Codable, Equatable {
     var launchAtLogin = false
     var preloadModel = true
     var preferMirror = true
+    var useModelITN = true
+    var numberNormalizationMode: NumberNormalizationMode = .alwaysOn
+    /// Hidden settings-file revision. Bumped when a previously-defaulted value
+    /// changes so saved installs follow the new default once.
+    var settingsSchemaVersion = 2
 
     enum CodingKeys: String, CodingKey {
         case hasCompletedOnboarding, uiLanguage, holdKey, handsFreeShortcut, languageCode, microphoneUID, activeModelID
         case autoPaste, restoreClipboard, soundFeedback, launchAtLogin, preloadModel, preferMirror
+        case useModelITN, numberNormalizationMode, settingsSchemaVersion
     }
 
     init() {}
@@ -128,8 +154,8 @@ struct AppSettings: Codable, Equatable {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         hasCompletedOnboarding = try c.decodeIfPresent(Bool.self, forKey: .hasCompletedOnboarding) ?? false
         uiLanguage = try c.decodeIfPresent(AppLanguage.self, forKey: .uiLanguage) ?? .system
-        holdKey = try c.decodeIfPresent(HoldKey.self, forKey: .holdKey) ?? .fn
-        handsFreeShortcut = try c.decodeIfPresent(HandsFreeShortcut.self, forKey: .handsFreeShortcut) ?? .optionSpace
+        holdKey = try c.decodeIfPresent(HoldKey.self, forKey: .holdKey) ?? Self.defaultHoldKey
+        handsFreeShortcut = try c.decodeIfPresent(HandsFreeShortcut.self, forKey: .handsFreeShortcut) ?? Self.defaultHandsFreeShortcut
         languageCode = try c.decodeIfPresent(String.self, forKey: .languageCode) ?? "auto"
         microphoneUID = try c.decodeIfPresent(String.self, forKey: .microphoneUID)
         activeModelID = try c.decodeIfPresent(String.self, forKey: .activeModelID) ?? ModelCatalog.defaultModelID
@@ -139,6 +165,22 @@ struct AppSettings: Codable, Equatable {
         launchAtLogin = try c.decodeIfPresent(Bool.self, forKey: .launchAtLogin) ?? false
         preloadModel = try c.decodeIfPresent(Bool.self, forKey: .preloadModel) ?? true
         preferMirror = try c.decodeIfPresent(Bool.self, forKey: .preferMirror) ?? true
+        useModelITN = try c.decodeIfPresent(Bool.self, forKey: .useModelITN) ?? true
+        numberNormalizationMode = try c.decodeIfPresent(NumberNormalizationMode.self, forKey: .numberNormalizationMode) ?? .alwaysOn
+        let savedSchemaVersion = try c.decodeIfPresent(Int.self, forKey: .settingsSchemaVersion) ?? 1
+        settingsSchemaVersion = savedSchemaVersion
+        if savedSchemaVersion < 2 {
+            // Up to schema 1 the default was "automatic", which left numbers
+            // that the model's ITN missed untouched. Existing automatic choices
+            // move to the new always-on default once.
+            if numberNormalizationMode == .automatic {
+                numberNormalizationMode = .alwaysOn
+            }
+            settingsSchemaVersion = 2
+        }
+        if ModelCatalog.model(for: activeModelID) == nil {
+            activeModelID = ModelCatalog.recommendedFinalModelID(for: AppLanguage.resolved(uiLanguage))
+        }
     }
 
     /// First-launch defaults: English systems start with Whisper and the
@@ -154,6 +196,25 @@ struct AppSettings: Codable, Equatable {
             settings.preferMirror = false
         }
         return settings
+    }
+
+    func effectiveModelITN(for model: CatalogModel) -> Bool {
+        model.supportsITN && useModelITN
+    }
+
+    /// The explicit `itn` value sent to a capable model. Models without an ITN
+    /// capability get no parameter, so the engine's own default applies.
+    func itnParameter(for model: CatalogModel) -> String? {
+        guard model.supportsITN else { return nil }
+        return useModelITN ? "on" : "off"
+    }
+
+    func shouldUseLocalNumberNormalizer(for model: CatalogModel) -> Bool {
+        switch numberNormalizationMode {
+        case .automatic: return !effectiveModelITN(for: model)
+        case .alwaysOn: return true
+        case .alwaysOff: return false
+        }
     }
 }
 
@@ -173,6 +234,11 @@ final class SettingsStore {
         guard let data = defaults.data(forKey: key),
               let settings = try? JSONDecoder().decode(AppSettings.self, from: data) else {
             return AppSettings.firstLaunch()
+        }
+        if let raw = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
+           (raw["settingsSchemaVersion"] as? Int ?? 1) < 2 {
+            // Persist one-time migrations so an explicit later choice survives.
+            save(settings)
         }
         return settings
     }

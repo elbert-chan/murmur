@@ -30,8 +30,8 @@ Murmur — local voice input for macOS
 1. Drag Murmur into the Applications folder.
 2. Open Murmur and follow the four-step guide to allow Microphone and Accessibility.
 3. Choose and download a local model (internet needed once; works offline afterwards).
-4. In any text field, hold Fn and speak; release to finish.
-   Press ⌥Space once to start hands-free dictation and again to finish.
+4. In any text field, hold either Option key and speak; release to finish.
+   Press ⌃⇧ Space once to start hands-free dictation and again to finish.
 
 Esc cancels. The Murmur menu-bar icon can also start dictation, open history, or settings.
 Voice and history stay on this Mac. Audio is never written to disk.
@@ -43,8 +43,8 @@ Murmur · 本地语音输入
 1. 把 Murmur 拖到右侧的「应用程序」文件夹。
 2. 打开 Murmur，按照四步向导允许「麦克风」与「辅助功能」。
 3. 选择并下载一个本地模型（首次需要联网，之后离线可用）。
-4. 在任意输入框按住 Fn 说话，松开后文字会自动出现；
-   按一次 ⌥Space 开始免按住听写，再按一次结束。
+4. 在任意输入框按住任意一侧 Option 说话，松开后文字会自动出现；
+   按一次 ⌃⇧ Space 开始免按住听写，再按一次结束。
 
 Esc 取消；菜单栏图标里也能开始听写、看历史和改设置。
 语音与历史只留在这台 Mac 上，音频不会写入磁盘。

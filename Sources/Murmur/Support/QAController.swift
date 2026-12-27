@@ -260,8 +260,11 @@ final class QAController {
                 var samples = [Float](repeating: 0, count: count)
                 _ = samples.withUnsafeMutableBytes { data.copyBytes(to: $0) }
                 let started = Date()
-                let message = try await state.transcriber.transcribe(samples: samples, language: language)
-                let text = TextNormalizer.cleanFinal(message.text ?? "")
+                guard let model = state.activeModel else { throw MurmurError.noModelInstalled }
+                let itn = state.settings.itnParameter(for: model)
+                let normalizeNumbersLocally = state.settings.shouldUseLocalNumberNormalizer(for: model)
+                let message = try await state.transcriber.transcribe(samples: samples, language: language, itn: itn)
+                let text = TextNormalizer.cleanFinal(message.text ?? "", normalizeNumbers: normalizeNumbersLocally)
                 payload = [
                     "ok": true,
                     "text": text,
@@ -269,7 +272,9 @@ final class QAController {
                     "language": message.language ?? "",
                     "elapsedMs": Int(Date().timeIntervalSince(started) * 1000),
                     "engine": "ready",
-                    "model": state.modelDisplayName
+                    "model": state.modelDisplayName,
+                    "itn": itn ?? "",
+                    "localNumberNormalization": normalizeNumbersLocally
                 ]
             } catch {
                 payload = ["ok": false, "error": error.localizedDescription]

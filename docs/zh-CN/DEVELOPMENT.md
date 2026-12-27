@@ -31,7 +31,7 @@
 ./scripts/make_dmg.sh   # 生成 dist/Murmur-<version>-universal.dmg
 ```
 
-`make_dmg.sh` 会校验签名、再次运行自检、加入 Applications 快捷方式与双语 `Read Me.txt`，然后挂载校验磁盘映像。
+`make_dmg.sh` 会校验签名、再次运行自检、加入 Applications 快捷方式与双语 `Read Me.txt`，然后挂载校验磁盘映像。`hdiutil create` 若瞬时失败，会以递增的等待时间最多重试 5 次。
 
 `Package.swift` 让 `swift build` 在开发时可直接做类型检查/编译 Swift 源码。它不会打包 helper、资源、应用图标或 `.lproj` 文案表；要得到可运行的应用请用 `scripts/build.sh`。
 
@@ -52,6 +52,7 @@ arch -x86_64 dist/Murmur.app/Contents/MacOS/Murmur --self-test
 Apple 芯片上的 helper 使用 Metal；Intel 上使用 CPU 后端。
 
 版本只在 `Resources/Info.plist` 中定义一次（`CFBundleShortVersionString` / `CFBundleVersion`）。`scripts/make_dmg.sh`、发布工作流与界面都从那里读取。不要在 Swift 或构建脚本里硬编码版本。
+当可执行文件不在 app bundle 中运行（例如 `swift build`）时，`AppPaths.version` 回退为 `dev`。
 
 ## 运行与数据隔离
 
@@ -68,6 +69,9 @@ Apple 芯片上的 helper 使用 Metal；Intel 上使用 CPU 后端。
 | `MURMUR_DEFAULTS_SUITE` | 备用的 UserDefaults suite |
 | `MURMUR_QA=1` | 启用隔离的 QA 命令通道 |
 | `MURMUR_QA_SESSION` | 仅接受携带该 session 字符串的 QA 命令 |
+| `MURMUR_QA_LID_CLOSED` | 仅 QA：设为 `1` 会让 `AudioDevices.hasOnlineBuiltInDisplay()` 返回 false，用于演练合盖麦克风路径 |
+| `NODE_BINARY` | 仅构建：要装配的宿主 Node.js 可执行文件（22+）；默认取 PATH 上的 `node` |
+| `MURMUR_OTHER_NODE` | 仅构建：非宿主架构 Node 二进制的路径，用它替代下载 |
 
 内置检查：
 
@@ -75,7 +79,7 @@ Apple 芯片上的 helper 使用 Metal；Intel 上使用 CPU 后端。
 dist/Murmur.app/Contents/MacOS/Murmur --self-test
 ```
 
-自检覆盖文本清理、中文数字书写规范（含 80 句基准和对抗边界）、模型目录不变量、设置迁移、历史持久化、RMS、按键码、bundle 资源，以及本地化层（语言解析、随语言而变的默认值、英中查表）。它不需要麦克风权限或已下载的模型（bundle 资源检查使用应用 bundle 本身）。
+自检覆盖文本清理、中文数字书写规范（含 80 句基准和对抗边界）、模型目录不变量与 ITN 能力/策略、设置迁移、历史持久化、RMS、按键码、bundle 资源，以及本地化层（语言解析、随语言而变的默认值、英中查表）。它不需要麦克风权限或已下载的模型（bundle 资源检查使用应用 bundle 本身）。
 
 ## 本地化
 
@@ -108,7 +112,7 @@ Murmur 提供 English 与简体中文界面。界面语言与识别语言保持�
 - 不要在调用处根据 `Locale.current` 分支。使用 `L10n.language` / `L10n.locale` 以及下面的模型目录辅助函数。
 - 界面语言设置无需重启即可生效；修改 `.strings` 文件需要重新构建。
 
-0.2.0 支持的组合是 English 与简体中文。增加第三种语言还需要扩展 `AppLanguage`、`ResolvedAppLanguage` 与 `L10n`（目前只载入英文表），新增翻译后的 `<locale>.lproj`，在 `CFBundleLocalizations` 中声明，加入 `scripts/build.sh` 的装配，并定义其模型默认值。
+支持的组合是 English 与简体中文。增加第三种语言还需要扩展 `AppLanguage`、`ResolvedAppLanguage` 与 `L10n`（目前只载入英文表），新增翻译后的 `<locale>.lproj`，在 `CFBundleLocalizations` 中声明，加入 `scripts/build.sh` 的装配，并定义其模型默认值。
 
 ### 随语言而变的默认值与测试
 
@@ -125,16 +129,14 @@ Murmur 提供 English 与简体中文界面。界面语言与识别语言保持�
 
 `AppDelegate` 仅在 `MURMUR_QA=1` 时创建 `QAController`。它监听 `com.cyy.murmur.qa` 上的分布式通知，接受一个包含 `action` 与可选 `session` 的字典。
 
-支持的操作包括：
+支持的操作：
 
-- `openOnboarding step=N`、`setStep step=N`、`finishOnboarding`
-- `openMain tab=overview|models|history|preferences`、`setTab ...`、`closeMain`
-- `hud value=listening|transcribing|success|failure|copied|info|hide`
-- `snapshot target=main|hud|onboarding path=/abs/file.png`
-- `dumpState path=/abs/state.json`
-- `transcribeFixture path=... language=... output=...`
-- `insertText text=... output=...`
-- `selectModel id=...`、`downloadModel id=...`、`reloadModel`、`quit`
+- 引导：`openOnboarding step=N`、`setStep step=N`、`pickOnboardingModel id=...`、`finishOnboarding`
+- 窗口与语言：`openMain tab=overview|models|history|preferences`、`setTab ...`、`closeMain`、`setUILanguage value=system|en|zh-Hans`
+- HUD 与状态：`hud value=listening|transcribing|success|failure|copied|info|hide`、`toast text=...`、`snapshot target=main|hud|onboarding path=/abs/file.png`、`dumpState path=/abs/state.json`
+- 麦克风与录音：`setMicrophone value=<uid or empty>`、`beginRecording`、`finishRecording`、`cancelDictation`
+- 模型：`selectModel id=...`、`downloadModel id=...`、`reloadModel`、`quit`
+- 夹具：`transcribeFixture path=... language=... output=...`、`insertText text=... output=...`
 
 在独立的 support 目录与 defaults suite 下运行 QA，不要指向真实历史或模型下载。始终使用绝对路径。QA 快照与 HUD 文案使用当前界面语言；在设置里切换语言，并在两种语言下分别抓取同一状态。
 
@@ -155,7 +157,7 @@ DistributedNotificationCenter.default().postNotificationName(
 
 ## 代码约定
 
-- `AppState` 是听写、模型、历史与窗口状态唯一的 `@MainActor` 协调器。
+- `AppState` 是听写、模型、历史与窗口状态的核心 `@MainActor` 协调器。`AppDelegate`、`WindowCoordinator`、`HUDController`、`QAController` 与 `ModelStore` 同样是 `@MainActor`。
 - UI 视图使用 `@EnvironmentObject var state: AppState`。局部视图状态使用 `@StateObject` + `ViewState`（当前工具链缺少 `@State` 所需的 SwiftUI 宏插件）。
 - 没有 storyboard 或 Xcode 工程；资源由脚本装配。
 - `TextInserter` 会向系统发送合成粘贴按键事件；务必先检查焦点，绝不要发送给不受信任的目标。
@@ -176,7 +178,8 @@ DistributedNotificationCenter.default().postNotificationName(
 2. 运行 `./scripts/build.sh` 与 `./scripts/make_dmg.sh`（两者都会运行自检；`make_dmg.sh` 还会校验签名并挂载检查映像）；
 3. 从 `Resources/Info.plist` 读取 `CFBundleShortVersionString`，得到 `TAG=v<version>`；
 4. 发布已存在时用 `--clobber` 上传 `dist/Murmur-<version>-universal.dmg`，否则用 `--latest` 创建 release；使用 GitHub CLI 与工作流令牌；
-5. 使用 `CHANGELOG.md` 最上方的 `## [version]` 章节作为发布说明。
+5. 使用 `CHANGELOG.md` 最上方的 `## [version]` 章节作为发布说明；
+6. 在这些旧 release 存在时将其删除：`v0.2.2`、`v0.2.3`、`v0.2.4`（硬编码列表）。
 
 标签由 `Info.plist` 推导，而不是取自推送的 ref，所以请给提交打上与版本一致的 `v<version>` 标签。手动运行会发布所选分支当前的版本。没有 pull request CI：推送前请在本地运行 `./scripts/build.sh`。工作流不会公证应用；发布版本为 ad-hoc 签名。
 
